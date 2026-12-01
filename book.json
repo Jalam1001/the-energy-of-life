@@ -1,0 +1,24 @@
+{
+  "title": "The Energy of Life",
+  "subtitle": "Bioenergetics, Health, and Healing",
+  "author": "Javed Alam",
+  "kind": "Living Monograph",
+  "description": "The Energy of Life explores how the human body produces, distributes, and uses energy, and how that capacity relates to health and chronic disease. It moves from physics and mitochondrial biology to traditional healing, modern therapies, and practical questions about food, exercise, sleep, light, and stress. The question running through the book is how well the body meets changing demands and recovers afterward.",
+  "edition_date": "2026-12-01",
+  "site_url": "https://jalam1001.github.io/the-energy-of-life/",
+  "repo_url": "https://github.com/Jalam1001/the-energy-of-life",
+  "branch": "main",
+  "pdf": "the-energy-of-life.pdf",
+  "chapters": [
+    {"number": 1,  "title": "What Do We Mean by Energy?", "slug": "what-do-we-mean-by-energy", "status": "published"},
+    {"number": 2,  "title": "How Cells Turn Food into ATP and Heat", "slug": "how-cells-turn-food-into-atp-and-heat", "status": "planned"},
+    {"number": 3,  "title": "Energy Regulation, Thyroid, and Metabolic Health", "slug": "energy-regulation-thyroid-and-metabolic-health", "status": "planned"},
+    {"number": 4,  "title": "Ray Peat — Mitochondria, Metabolism, and Health", "slug": "ray-peat-mitochondria-metabolism-and-health", "status": "planned"},
+    {"number": 5,  "title": "Traditional Healing — Qi, Prana, and Pneuma", "slug": "traditional-healing-qi-prana-and-pneuma", "status": "planned"},
+    {"number": 6,  "title": "Light and Other Physical Therapies", "slug": "light-and-other-physical-therapies", "status": "planned"},
+    {"number": 7,  "title": "Type 2 Diabetes and Mitochondria", "slug": "type-2-diabetes-and-mitochondria", "status": "planned"},
+    {"number": 8,  "title": "Brain Energy and Metabolic Psychiatry", "slug": "brain-energy-and-metabolic-psychiatry", "status": "planned"},
+    {"number": 9,  "title": "Food, Exercise, Sleep, and Meditation", "slug": "food-exercise-sleep-and-meditation", "status": "planned"},
+    {"number": 10, "title": "Open Questions and Future Research", "slug": "open-questions-and-future-research", "status": "planned"}
+  ]
+}
