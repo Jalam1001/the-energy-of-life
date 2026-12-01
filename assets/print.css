@@ -21,9 +21,9 @@ p{margin:0 0 .85em;orphans:3;widows:3;text-align:left;hyphens:auto}
 .toc-page{page-break-after:always}
 .toc-page h2{font-size:18pt;margin:0 0 .8em}
 .toc-page ol{list-style:none;margin:0;padding:0}
-.toc-page li{margin:0 0 .55em;display:flex;gap:.6em;align-items:baseline}
-.toc-page .num{flex:0 0 1.6em;text-align:right;color:#6f655b}
-.toc-page .name{flex:1}
+.toc-page li{margin:0 0 .55em;position:relative;padding-left:2.3em}
+.toc-page .num{position:absolute;left:0;width:1.6em;text-align:right;color:#6f655b}
+.toc-page .name{display:block}
 .toc-page li.planned .name{color:#8a7f72}
 .toc-page li.planned .tag{white-space:nowrap;font-size:7.5pt;letter-spacing:.08em;text-transform:uppercase;color:#8a7f72}
 .toc-page li.published a.name::after{content:leader('.') ' ' target-counter(attr(href),page);color:#6f655b}
