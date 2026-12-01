@@ -86,5 +86,11 @@ nav.pager.top{margin-top:0;padding-top:1rem}
   nav.pager{grid-template-columns:1fr 1fr}
   nav.pager .mid{grid-column:1 / -1;order:-1;text-align:center}
   body{font-size:1.08rem}
+  .topbar .book{display:none}
 }
 @media print{.topbar,nav.pager{display:none}}
+
+.refs-link{margin:2.25rem 0 0;font-size:1.05rem}
+.refs-link a{font-weight:600}
+article.references ol{padding-left:1.6rem}
+article.references li{margin:.55em 0}

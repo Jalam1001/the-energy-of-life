@@ -53,3 +53,14 @@ hr{border:0;border-top:.5pt solid #d8cbb5;margin:1.5em 0}
 sup{font-size:7pt;line-height:0}
 sup a{color:#8a3f17}
 .footnote-backref{font-size:8pt}
+
+.toc-page li.sub{padding-left:3.3em;margin-top:-.1em}
+.toc-page li.sub .name{font-size:10pt}
+.chapter-refs{margin:1.6em 0 0}
+section.references{page-break-before:always}
+section.references > header{page:chapterstart;margin:0 0 1.2em}
+section.references .chapter-kicker{font-size:8pt;letter-spacing:.16em;text-transform:uppercase;color:#6f655b;margin:1.2in 0 .6em}
+section.references h1{font-size:18pt;line-height:1.2;margin:0;string-set:chaptitle content();bookmark-level:1}
+section.references h2{font-size:12pt;margin:1.3em 0 .45em;page-break-after:avoid;bookmark-level:2}
+section.references ol{margin:0 0 1em;padding-left:1.5em}
+section.references li{margin:.45em 0;page-break-inside:avoid}

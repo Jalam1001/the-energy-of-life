@@ -14,10 +14,11 @@ A living monograph by Javed Alam.
 | --- | --- |
 | `book.json` | Book metadata, edition date, and the table-of-contents manifest (each chapter is `published` or `planned`). |
 | `manuscript/NN-slug.md` | **Source of truth.** One Markdown file per chapter. Edit these. |
+| `references/NN-slug.md` | Optional references for a chapter (same stem as the manuscript file). The build writes `references/NN-slug.html` beside it. |
 | `figures/` | Images used by the manuscript (reference as `../figures/name.png`). |
 | `scripts/build.py` | The single build script. |
 | `assets/style.css`, `assets/print.css` | Web and PDF typography. |
-| `index.html`, `chapters/*.html`, `the-energy-of-life.pdf` | **Generated** by the build script and committed, so GitHub Pages can serve them as-is. Don't edit by hand. |
+| `index.html`, `chapters/*.html`, `references/*.html`, `the-energy-of-life.pdf` | **Generated** by the build script and committed, so GitHub Pages can serve them as-is. Don't edit by hand. |
 
 Published pages have stable URLs: `chapters/NN-slug.html`. The site is served by GitHub Pages from the `main` branch root (`.nojekyll` is present).
 
@@ -35,7 +36,8 @@ The PDF (5.5 × 8.5 in pages, 11.5 pt serif) is built with [WeasyPrint](https://
 ## Publishing or revising a page
 
 1. Add or edit `manuscript/NN-slug.md`. Start the file with `# Chapter title` (it must match `book.json`).
-2. In `book.json`, set the chapter's `status` to `published` (and bump `edition_date`, or use `--today`).
-3. Run the build script, then `git add -A && git commit -m "Publish chapter N: Title" && git push`.
+2. To add references for a chapter, create `references/NN-slug.md` (the stem must match the manuscript file). Numbered lists that continue across headings keep their numbers (3, 4, …) in the HTML and PDF.
+3. In `book.json`, set the chapter's `status` to `published` (and bump `edition_date`, or use `--today`).
+4. Run the build script, then `git add -A && git commit -m "Publish chapter N: Title" && git push`. The chapter page will link to its references with the label “References for this chapter.”
 
 Markdown support: headings, paragraphs, blockquotes, lists, tables, links, images (`![Alt](../figures/x.png "Caption")` becomes a captioned figure), footnotes (`[^1]`) for references, and links between chapters (`[see Chapter 2](02-how-cells-turn-food-into-atp-and-heat.md)`).

@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
-"""Build The Energy of Life: homepage, chapter pages, and the dated PDF.
+"""Build The Energy of Life: homepage, chapter pages, reference pages, and the dated PDF.
 
 Source of truth:
-  book.json          book metadata + table of contents manifest
-  manuscript/*.md    one Markdown file per chapter (NN-slug.md)
-  figures/           images referenced from the Markdown as ../figures/<file>
+  book.json                book metadata + table of contents manifest
+  manuscript/*.md          one Markdown file per chapter (NN-slug.md)
+  references/NN-slug.md    optional references for a chapter (same stem)
+  figures/                 images referenced from the Markdown as ../figures/<file>
 
 Generated (commit these):
   index.html
   chapters/NN-slug.html
+  references/NN-slug.html  (alongside its Markdown source)
   the-energy-of-life.pdf
 
 Usage:
@@ -36,6 +38,7 @@ ROOT = Path(__file__).resolve().parent.parent
 BOOK = ROOT / "book.json"
 MD_DIR = ROOT / "manuscript"
 CH_DIR = ROOT / "chapters"
+REF_DIR = ROOT / "references"
 ASSETS = ROOT / "assets"
 
 esc = html.escape
@@ -45,8 +48,12 @@ esc = html.escape
 def load_book(set_today: bool = False) -> dict:
     book = json.loads(BOOK.read_text(encoding="utf-8"))
     if set_today:
-        book["edition_date"] = dt.date.today().isoformat()
-        BOOK.write_text(json.dumps(book, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        today = dt.date.today().isoformat()
+        if book["edition_date"] != today:
+            book["edition_date"] = today
+            text = BOOK.read_text(encoding="utf-8")
+            updated, n = re.subn(r'("edition_date"\s*:\s*")[^"]*(")', rf"\g<1>{today}\2", text, count=1)
+            BOOK.write_text(updated if n else json.dumps(book, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     d = dt.date.fromisoformat(book["edition_date"])
     book["edition_long"] = f"{d.strftime('%B')} {d.day}, {d.year}"
     book["full_title"] = f"{book['title']}: {book['subtitle']}"
@@ -56,6 +63,16 @@ def load_book(set_today: bool = False) -> dict:
         ch["md_path"] = f"manuscript/{ch['name']}.md"
         ch["html_path"] = f"chapters/{ch['name']}.html"
         ch["blob_url"] = f"{book['repo_url']}/blob/{book['branch']}/{ch['md_path']}"
+        ch["ref_md_path"] = ch.get("references") or f"references/{ch['name']}.md"
+        ch["ref_html_path"] = f"references/{ch['name']}.html"
+        ch["ref_blob_url"] = f"{book['repo_url']}/blob/{book['branch']}/{ch['ref_md_path']}"
+        ch["has_references"] = (ROOT / ch["ref_md_path"]).exists()
+        ch["ref_title"] = f"References — {ch['title']}"
+        if ch["has_references"]:
+            src = (ROOT / ch["ref_md_path"]).read_text(encoding="utf-8")
+            m = re.match(r"\s*#\s+(.+?)\s*$", src, re.M)
+            if m:
+                ch["ref_title"] = m.group(1).strip()
         ch["published"] = ch["status"] == "published"
         if ch["number"] in seen:
             sys.exit(f"Duplicate chapter number {ch['number']}")
@@ -66,35 +83,83 @@ def load_book(set_today: bool = False) -> dict:
     for f in sorted(MD_DIR.glob("*.md")):
         if f.name not in known:
             print(f"warning: {f.relative_to(ROOT)} is not listed in book.json (it will not be published)")
+    if REF_DIR.exists():
+        known_ref = {Path(c["ref_md_path"]).name for c in book["chapters"]}
+        for f in sorted(REF_DIR.glob("*.md")):
+            if f.name not in known_ref:
+                print(f"warning: {f.relative_to(ROOT)} does not match a chapter in book.json (it will not be published)")
     book["chapters"].sort(key=lambda c: c["number"])
     return book
 
 
 # ----------------------------------------------------------------- markdown
-LINK_MD = re.compile(r'^(?:\.\./manuscript/|\./)?(\d\d-[A-Za-z0-9-]+)\.md(#.*)?$')
+LINK_MD = re.compile(r'^(?:\.\./(?:manuscript|references)/|\./)?(\d\d-[A-Za-z0-9-]+)\.md(#.*)?$')
 
 
-def render_markdown(ch: dict, book: dict, target: str) -> str:
-    """Render a chapter's Markdown to an HTML fragment.
+def ordered_list_starts(src: str) -> list[int]:
+    """Start number of each top-level ordered list in the Markdown source."""
+    starts: list[int] = []
+    in_list = False
+    for line in src.splitlines():
+        m = re.match(r"^(\d+)\.\s+\S", line)
+        if m:
+            if not in_list:
+                starts.append(int(m.group(1)))
+                in_list = True
+        elif line.strip() == "" or re.match(r"^\s+\S", line):
+            continue
+        else:
+            in_list = False
+    return starts
 
-    target = "web" or "pdf".  Text is never altered (no smart-quote conversion).
+
+def apply_ol_starts(src: str, body: str) -> str:
+    """Preserve explicit Markdown numbering (1, 2, 3…) across headings.
+
+    Python-Markdown already emits <ol start="N"> for lists that do not begin at 1.
+    This fills in a missing start attribute if a future parser omits it.
+    WeasyPrint 70 ignores start=, so also set the list-item counter explicitly.
     """
-    src = (ROOT / ch["md_path"]).read_text(encoding="utf-8")
+    starts = ordered_list_starts(src)
+    i = 0
+
+    def repl(m: re.Match) -> str:
+        nonlocal i
+        tag = m.group(0)
+        sm = re.search(r'\sstart="(\d+)"', tag)
+        start = int(sm.group(1)) if sm else (starts[i] if i < len(starts) else 1)
+        i += 1
+        if start == 1:
+            return tag
+        if not sm:
+            tag = tag[:-1] + f' start="{start}">'
+        reset = f'counter-reset: list-item {start - 1}'
+        if re.search(r'\sstyle="', tag):
+            tag = re.sub(r'\sstyle="', f' style="{reset}; ', tag, count=1)
+        else:
+            tag = tag[:-1] + f' style="{reset}">'
+        return tag
+
+    return re.sub(r"<ol(?:\s[^>]*)?>", repl, body)
+
+
+def render_md_file(path: Path, expected_h1: str | None, book: dict, target: str, id_prefix: str = "") -> str:
+    """Render a Markdown file to an HTML fragment. Text is never altered."""
+    src = path.read_text(encoding="utf-8")
     md = markdown.Markdown(
         extensions=["footnotes", "tables", "fenced_code", "attr_list", "md_in_html", "sane_lists", "toc"],
         extension_configs={"footnotes": {"BACKLINK_TEXT": "&#8617;"}, "toc": {"permalink": False}},
     )
     body = md.convert(src)
+    body = apply_ol_starts(src, body)
 
-    # Drop the leading H1 (the page template renders the title from the manifest).
     m = re.match(r"\s*<h1[^>]*>(.*?)</h1>\s*", body, re.S)
     if m:
         h1 = html.unescape(re.sub(r"<[^>]+>", "", m.group(1))).strip()
-        if h1 != ch["title"]:
-            print(f"warning: {ch['md_path']} H1 {h1!r} differs from book.json title {ch['title']!r}")
+        if expected_h1 and h1 != expected_h1:
+            print(f"warning: {path.relative_to(ROOT)} H1 {h1!r} differs from expected title {expected_h1!r}")
         body = body[m.end():]
 
-    # Lone images become <figure> with a caption (title attribute, else alt text).
     def fig(m):
         tag = m.group(1)
         alt = re.search(r'alt="([^"]*)"', tag)
@@ -106,7 +171,6 @@ def render_markdown(ch: dict, book: dict, target: str) -> str:
         return f"<figure>{tag}{cap_html}</figure>"
     body = re.sub(r"<p>\s*(<img [^>]*>)\s*</p>", fig, body)
 
-    # Links to other chapters' Markdown files -> HTML page (web) or in-PDF anchor (pdf).
     by_name = {c["name"]: c for c in book["chapters"]}
 
     def link(m):
@@ -124,12 +188,25 @@ def render_markdown(ch: dict, book: dict, target: str) -> str:
         return f'href="{esc(new)}"'
     body = re.sub(r'href="([^"]+)"', link, body)
 
-    if target == "pdf":  # keep ids unique when all chapters share one document
-        pre = f"c{ch['number']:02d}-"
-        body = re.sub(r'(?<=\s)id="([^"]+)"', lambda m: f'id="{pre}{m.group(1)}"', body)
-        body = re.sub(r'href="#([^"]+)"', lambda m: f'href="#{pre}{m.group(1)}"'
-                      if not m.group(1).startswith("chapter-") else m.group(0), body)
+    if target == "pdf" and id_prefix:
+        body = re.sub(r'(?<=\s)id="([^"]+)"', lambda m: f'id="{id_prefix}{m.group(1)}"', body)
+        body = re.sub(
+            r'href="#([^"]+)"',
+            lambda m: f'href="#{id_prefix}{m.group(1)}"'
+            if not m.group(1).startswith(("chapter-", "references-")) else m.group(0),
+            body,
+        )
     return body
+
+
+def render_markdown(ch: dict, book: dict, target: str) -> str:
+    prefix = f"c{ch['number']:02d}-" if target == "pdf" else ""
+    return render_md_file(ROOT / ch["md_path"], ch["title"], book, target, prefix)
+
+
+def render_references(ch: dict, book: dict, target: str) -> str:
+    prefix = f"r{ch['number']:02d}-" if target == "pdf" else ""
+    return render_md_file(ROOT / ch["ref_md_path"], ch["ref_title"], book, target, prefix)
 
 
 # ----------------------------------------------------------------- web pages
@@ -235,6 +312,12 @@ def pager(book: dict, ch: dict, depth_to_root: str = "../") -> str:
     return f'<nav class="pager sans" aria-label="Chapter navigation">{p}{mid}{n}</nav>'
 
 
+def chapter_refs_link(ch: dict) -> str:
+    if not ch["has_references"]:
+        return ""
+    return f'<p class="refs-link"><a href="../{esc(ch["ref_html_path"])}">References for this chapter.</a></p>\n'
+
+
 def build_chapter(book: dict, ch: dict) -> str:
     body = render_markdown(ch, book, "web")
     canonical = book["site_url"] + ch["html_path"]
@@ -249,12 +332,40 @@ def build_chapter(book: dict, ch: dict) -> str:
 <p class="chapter-kicker sans">Chapter {ch['number']}</p>
 <h1>{esc(ch['title'])}</h1>
 {body}
-<div class="chapter-meta sans">
+{chapter_refs_link(ch)}<div class="chapter-meta sans">
 <p><a href="{esc(ch['blob_url'])}">View the Markdown source on GitHub</a> ({esc(ch['md_path'])})</p>
 <p><a href="../{esc(book['pdf'])}">Download the current PDF</a> &middot; Edition of {esc(book['edition_long'])}</p>
 </div>
 </article>
 {pager(book, ch)}
+<div class="wrap">{site_footer(book, "../")}</div>
+</body>
+</html>
+"""
+
+
+def build_references(book: dict, ch: dict) -> str:
+    body = render_references(ch, book, "web")
+    canonical = book["site_url"] + ch["ref_html_path"]
+    title = f"{ch['ref_title']} — {book['title']}"
+    desc = f"References for Chapter {ch['number']}, {ch['title']}, in {book['full_title']}."
+    return head(book, title, "../", desc, canonical) + f"""<body>
+<div class="topbar sans"><div class="wrap">
+<a href="../{esc(ch['html_path'])}">&larr; Chapter {ch['number']}</a>
+<a href="../index.html">Contents</a>
+<span class="book">{esc(book['title'])}</span>
+<a href="../{esc(book['pdf'])}">Download PDF</a>
+</div></div>
+<article class="references">
+<p class="chapter-kicker sans">Chapter {ch['number']}</p>
+<h1>{esc(ch['ref_title'])}</h1>
+{body}
+<div class="chapter-meta sans">
+<p><a href="../{esc(ch['html_path'])}">Back to Chapter {ch['number']}: {esc(ch['title'])}</a></p>
+<p><a href="../index.html">Contents</a> &middot; <a href="{esc(ch['ref_blob_url'])}">View the Markdown source on GitHub</a> ({esc(ch['ref_md_path'])})</p>
+<p><a href="../{esc(book['pdf'])}">Download the current PDF</a> &middot; Edition of {esc(book['edition_long'])}</p>
+</div>
+</article>
 <div class="wrap">{site_footer(book, "../")}</div>
 </body>
 </html>
@@ -280,15 +391,28 @@ def build_pdf_html(book: dict) -> str:
         if c["published"]:
             toc.append(f'<li class="published"><span class="num">{c["number"]}.</span>'
                        f'<a class="name" href="#chapter-{c["number"]:02d}">{esc(c["title"])}</a></li>')
+            if c["has_references"]:
+                toc.append(f'<li class="published sub"><a class="name" href="#references-{c["number"]:02d}">'
+                           f'{esc(c["ref_title"])}</a></li>')
         else:
             toc.append(f'<li class="planned"><span class="num">{c["number"]}.</span>'
                        f'<span class="name">{esc(c["title"])} <span class="tag">&middot; planned</span></span></li>')
     secs = []
     for c in pubs:
+        ref_line = ""
+        if c["has_references"]:
+            ref_line = (f'<p class="chapter-refs"><a href="#references-{c["number"]:02d}">'
+                        f'References for this chapter.</a></p>\n')
         secs.append(f"""<section class="chapter" id="chapter-{c['number']:02d}">
 <header><p class="chapter-kicker">Chapter {c['number']}</p><h1>{esc(c['title'])}</h1></header>
 {render_markdown(c, book, 'pdf')}
-<p class="srcnote" style="font-size:8pt;color:#6f655b;margin-top:2em">Source: <a href="{esc(c['blob_url'])}">{esc(c['md_path'])}</a> &middot; Online: <a href="{esc(book['site_url'] + c['html_path'])}">{esc(c['html_path'])}</a></p>
+{ref_line}<p class="srcnote" style="font-size:8pt;color:#6f655b;margin-top:2em">Source: <a href="{esc(c['blob_url'])}">{esc(c['md_path'])}</a> &middot; Online: <a href="{esc(book['site_url'] + c['html_path'])}">{esc(c['html_path'])}</a></p>
+</section>""")
+        if c["has_references"]:
+            secs.append(f"""<section class="references" id="references-{c['number']:02d}">
+<header><p class="chapter-kicker">Chapter {c['number']}</p><h1>{esc(c['ref_title'])}</h1></header>
+{render_references(c, book, 'pdf')}
+<p class="srcnote" style="font-size:8pt;color:#6f655b;margin-top:2em">Source: <a href="{esc(c['ref_blob_url'])}">{esc(c['ref_md_path'])}</a> &middot; Online: <a href="{esc(book['site_url'] + c['ref_html_path'])}">{esc(c['ref_html_path'])}</a></p>
 </section>""")
     created = dt.datetime.combine(dt.date.fromisoformat(book["edition_date"]), dt.time(12, 0)).isoformat()
     return f"""<!doctype html>
@@ -351,16 +475,26 @@ def main() -> None:
 
     book = load_book(args.today)
     CH_DIR.mkdir(exist_ok=True)
-    keep = set()
+    REF_DIR.mkdir(exist_ok=True)
+    keep_ch = set()
+    keep_ref = set()
     for ch in book["chapters"]:
         if ch["published"]:
             (ROOT / ch["html_path"]).write_text(build_chapter(book, ch), encoding="utf-8")
-            keep.add(ch["html_path"])
+            keep_ch.add(ch["html_path"])
             print("wrote", ch["html_path"])
-    for f in CH_DIR.glob("*.html"):  # remove pages that are no longer published
-        if f"chapters/{f.name}" not in keep:
+            if ch["has_references"]:
+                (ROOT / ch["ref_html_path"]).write_text(build_references(book, ch), encoding="utf-8")
+                keep_ref.add(ch["ref_html_path"])
+                print("wrote", ch["ref_html_path"])
+    for f in CH_DIR.glob("*.html"):
+        if f"chapters/{f.name}" not in keep_ch:
             f.unlink()
             print("removed", f"chapters/{f.name}")
+    for f in REF_DIR.glob("*.html"):
+        if f"references/{f.name}" not in keep_ref:
+            f.unlink()
+            print("removed", f"references/{f.name}")
     (ROOT / "index.html").write_text(build_index(book), encoding="utf-8")
     (ROOT / "404.html").write_text(build_404(book), encoding="utf-8")
     print("wrote index.html, 404.html")
