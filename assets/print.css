@@ -64,3 +64,11 @@ section.references h1{font-size:18pt;line-height:1.2;margin:0;string-set:chaptit
 section.references h2{font-size:12pt;margin:1.3em 0 .45em;page-break-after:avoid;bookmark-level:2}
 section.references ol{margin:0 0 1em;padding-left:1.5em}
 section.references li{margin:.45em 0;page-break-inside:avoid}
+
+.equation{text-align:center;margin:1.1em 0;font-size:12.5pt;line-height:1.4;hyphens:none;page-break-inside:avoid;
+  border-top:.5pt solid #d8cbb5;border-bottom:.5pt solid #d8cbb5;padding:.35em 0}
+a{overflow-wrap:anywhere}
+section.references h3{font-size:10.5pt;line-height:1.35;margin:1.3em 0 .2em;page-break-after:avoid;bookmark-level:none}
+section.references h3 + p{margin-top:.2em}
+section.references p{font-size:10pt;margin:0 0 .5em}
+section.chapter hr{margin:1.5em 0 1em}

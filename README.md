@@ -40,4 +40,16 @@ The PDF (5.5 × 8.5 in pages, 11.5 pt serif) is built with [WeasyPrint](https://
 3. In `book.json`, set the chapter's `status` to `published` (and bump `edition_date`, or use `--today`).
 4. Run the build script, then `git add -A && git commit -m "Publish chapter N: Title" && git push`. The chapter page will link to its references with the label “References for this chapter.”
 
-Markdown support: headings, paragraphs, blockquotes, lists, tables, links, images (`![Alt](../figures/x.png "Caption")` becomes a captioned figure), footnotes (`[^1]`) for references, and links between chapters (`[see Chapter 2](02-how-cells-turn-food-into-atp-and-heat.md)`).
+Markdown support: headings, paragraphs, blockquotes, lists, tables, links, images (`![Alt](../figures/x.png "Caption")` becomes a captioned figure), footnotes (`[^1]`) for references, and links between chapters (`[see Chapter 2](02-mitochondria-biochemistry-to-quantum-physics.md)`).
+
+## Chapters supplied as approved HTML masters
+
+A chapter (and its references page) can instead come from an approved HTML file, stored unmodified in the repo as `manuscript/NN-slug.master.html` and `references/NN-slug.master.html`. In `book.json` set, for example:
+
+```json
+{"number": 2, "title": "…", "slug": "…", "status": "published",
+ "source": "manuscript/NN-slug.master.html",
+ "references": {"source": "references/NN-slug.master.html", "label": "Suggested Readings for Chapter 2"}}
+```
+
+The build uses the content inside the master's `<article>` or `<main>` verbatim (dropping only the page chrome and the leading `<h1>`, which the site template re-renders), so the master is the source of truth for that page. Display equations marked `<p class="equation">` scroll sideways on narrow screens instead of wrapping. `references.label` is the link text shown at the bottom of the chapter (default: “References for this chapter.”). `python3 scripts/verify_masters.py` checks that every published page matches its master block for block.
