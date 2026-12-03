@@ -65,8 +65,9 @@ section.references h2{font-size:12pt;margin:1.3em 0 .45em;page-break-after:avoid
 section.references ol{margin:0 0 1em;padding-left:1.5em}
 section.references li{margin:.45em 0;page-break-inside:avoid}
 
-.equation{text-align:center;margin:1.1em 0;font-size:12.5pt;line-height:1.4;hyphens:none;page-break-inside:avoid;
+.equation{text-align:center;margin:1.1em 0;font-size:12.5pt;line-height:1.45;hyphens:none;page-break-inside:avoid;
   border-top:.5pt solid #d8cbb5;border-bottom:.5pt solid #d8cbb5;padding:.35em 0}
+.equation sub,.equation sup{font-size:7.5pt;line-height:0}
 a{overflow-wrap:anywhere}
 section.references h3{font-size:10.5pt;line-height:1.35;margin:1.3em 0 .2em;page-break-after:avoid;bookmark-level:none}
 section.references h3 + p{margin-top:.2em}

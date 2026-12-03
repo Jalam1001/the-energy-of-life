@@ -97,9 +97,10 @@ article.references li{margin:.55em 0}
 
 /* equations (display lines from approved HTML masters) */
 article .equation{text-align:center;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;
-  margin:1.5rem 0;padding:.25rem .5rem;font-size:1.12em;line-height:1.5;hyphens:none;-webkit-hyphens:none;
-  border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
+  margin:1.5rem 0;padding:.35rem .5rem;font-size:1.12em;line-height:1.5;hyphens:none;-webkit-hyphens:none;
+  white-space:nowrap;max-width:100%;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
 article .equation i{font-style:italic}
+article .equation sub,article .equation sup{font-size:.75em;line-height:0}
 /* long URLs in suggested-readings lists must wrap instead of overflowing small screens */
 article a{overflow-wrap:anywhere}
 article.references h2{font-size:1.35rem;margin:2.75rem 0 1rem;padding-top:1.5rem;border-top:1px solid var(--rule)}
