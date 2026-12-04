@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parent.parent
 BLOCKS = ["h1", "h2", "h3", "h4", "p", "ul", "ol", "li", "blockquote", "table", "hr", "pre", "div", "article"]
 CHROME = {
     "chapter-meta", "refs-link", "chapter-kicker", "reading-link", "back-link",
-    "site-bar", "site-bar-inner", "site-title", "site-nav", "chapter-nav", "eyebrow",
+    "site-bar", "site-bar-inner", "site-title", "site-nav", "chapter-nav", "eyebrow", "back",
 }
 
 
@@ -59,13 +59,13 @@ def compare(label, master_path, page_path, drop_master_h1_to):
     mi, pi = first_h1_index(mb), first_h1_index(pb)
     if mi < 0 or pi < 0:
         print(f"FAIL {label}: missing h1 (master {mi}, page {pi})"); return False, mb, mb
-    exp_h1 = norm(drop_master_h1_to)
-    if mb[mi][2] != exp_h1:
-        print(f"FAIL {label}: master h1 {mb[mi][2]!r} != expected {exp_h1!r}"); ok = False
+    allowed = [norm(x) for x in ([drop_master_h1_to] if isinstance(drop_master_h1_to, str) else drop_master_h1_to)]
+    if mb[mi][2] not in allowed:
+        print(f"FAIL {label}: master h1 {mb[mi][2]!r} not in expected {allowed!r}"); ok = False
     if not pb[pi][2]:
         print(f"FAIL {label}: page h1 is empty"); ok = False
-    elif pb[pi][2] != exp_h1 and pb[pi][2] not in exp_h1 and exp_h1 not in pb[pi][2]:
-        print(f"FAIL {label}: page h1 {pb[pi][2]!r} does not match expected {exp_h1!r}"); ok = False
+    elif not any(pb[pi][2] == a or pb[pi][2] in a or a in pb[pi][2] for a in allowed):
+        print(f"FAIL {label}: page h1 {pb[pi][2]!r} does not match expected {allowed!r}"); ok = False
     rest_m, rest_p = mb[mi + 1 :], pb[pi + 1 :]
     if len(rest_m) != len(rest_p):
         print(f"FAIL {label}: block count master {len(rest_m)} vs page {len(rest_p)}")
@@ -94,7 +94,7 @@ def expected_chapter_h1(ch):
     if ch.get("unnumbered") or ch.get("number") == 0:
         return ch["title"]
     if ch.get("source", "").endswith(".html"):
-        return f"Chapter {ch['number']} — {ch['title']}"
+        return [ch["title"], f"Chapter {ch['number']} — {ch['title']}"]
     return ch["title"]
 
 

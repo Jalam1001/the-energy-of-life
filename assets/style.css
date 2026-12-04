@@ -132,3 +132,20 @@ article.references a.url{display:block;margin-top:.45rem;font-family:-apple-syst
   article .lead::first-letter{font-size:2.7em;margin:.08em .08em 0 0}
   article .concept{padding:.9rem .7rem}
 }
+
+/* Chapter 1 (approved HTML master): pattern line, practical lens, reading entries */
+article .pattern{margin:1.8rem 0;padding:1.15rem 1rem;border:1px solid var(--rule);border-radius:.6rem;background:var(--card);
+  text-align:center;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  font-size:clamp(.95rem,3.4vw,1.12rem);font-weight:700;line-height:1.7}
+article .pattern span{display:inline-block;color:var(--accent)}
+article .pattern b{display:inline-block;margin:0 .22em;color:var(--ink)}
+article .lens{margin:1.8rem 0;padding:1.1rem 1.2rem;border:1px solid var(--rule);border-radius:.55rem;background:var(--card)}
+article .lens strong{color:var(--accent)}
+article h3{font-size:1.2rem;line-height:1.3;margin:2rem 0 .5rem}
+article.references article.entry{margin:0 0 1.1rem;padding:1rem 1.1rem;border:1px solid var(--rule);border-radius:.55rem;background:var(--card)}
+article.references article.entry h3{margin:.1rem 0 .4rem;font-size:1.05rem;line-height:1.35}
+article.references article.entry p{margin:0}
+article.references .tag{display:inline-block;margin:0 .45rem .2rem 0;padding:.12rem .55rem;border-radius:999px;border:1px solid var(--rule);
+  color:var(--muted);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-size:.68rem;font-weight:700;
+  letter-spacing:.05em;text-transform:uppercase}
+@media (max-width:34rem){article .pattern{padding:.9rem .6rem}}

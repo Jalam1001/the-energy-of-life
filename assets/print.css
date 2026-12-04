@@ -88,3 +88,12 @@ article.reading, .reading{margin:0 0 .7em;padding:.55em .6em;border:.5pt solid #
 .reading p{margin:0;font-size:10pt}
 a.url{display:block;margin-top:.25em;font-size:8pt;word-break:break-all}
 .toc-page li.front{padding-left:0}
+
+.pattern{margin:1.1em 0;padding:.7em .6em;border:.5pt solid #d8cbb5;text-align:center;font-size:10pt;font-weight:650;line-height:1.55;page-break-inside:avoid}
+.pattern span{display:inline-block;margin:0 1pt}
+.pattern b{display:inline-block;margin:0 3pt}
+.lens{margin:1.1em 0;padding:.7em .8em;border:.5pt solid #d8cbb5;background:#f6f0e4;page-break-inside:avoid}
+article.entry, .entry{margin:0 0 .7em;padding:.55em .6em;border:.5pt solid #d8cbb5;page-break-inside:avoid}
+.entry h3{font-size:10.5pt;margin:0 0 .2em}
+.entry p{margin:0;font-size:10pt}
+.tag{display:inline-block;margin-right:.4em;padding:0 .4em;border:.5pt solid #b9906f;border-radius:6pt;font-size:7pt;letter-spacing:.06em;text-transform:uppercase;color:#6f655b}

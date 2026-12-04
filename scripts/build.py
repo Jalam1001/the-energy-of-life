@@ -74,6 +74,7 @@ def load_book(set_today: bool = False) -> dict:
         ch["ref_md_path"] = refcfg.get("source") or f"references/{ch['name']}.md"
         ch["ref_label"] = refcfg.get("label") or "References for this chapter."
         ch["ref_kicker"] = refcfg.get("kicker") or ch["kicker"]
+        ch["ref_toc_label"] = refcfg.get("toc_label")
         ch["ref_back_label"] = refcfg.get("back_label") or (
             "← Return to the Introduction" if ch["unnumbered"] else f"Back to Chapter {ch['number']}: {ch['title']}"
         )
@@ -192,7 +193,7 @@ def extract_html_master(src: str, path: Path) -> str:
     if root is None:
         sys.exit(f"{path.relative_to(ROOT)}: no <article> or <main> element found")
     for sel in (".site-bar", "header.site-bar", "nav.site-nav", "nav.chapter-nav",
-                "footer", ".reading-link", ".back-link"):
+                "footer", ".reading-link", ".back-link", "p.back"):
         for el in root.select(sel):
             el.decompose()
     # Eyebrow becomes the page kicker; drop it so the template does not repeat it.
@@ -241,8 +242,9 @@ def render_md_file(path: Path, expected_h1: str | None, book: dict, target: str,
     m = re.match(r"\s*<h1[^>]*>(.*?)</h1>\s*", body, re.S)
     if m:
         h1 = html.unescape(re.sub(r"<[^>]+>", "", m.group(1))).strip()
-        if expected_h1 and h1 != expected_h1:
-            print(f"warning: {path.relative_to(ROOT)} H1 {h1!r} differs from expected title {expected_h1!r}")
+        allowed = (expected_h1,) if isinstance(expected_h1, str) else tuple(expected_h1 or ())
+        if allowed and h1 not in allowed:
+            print(f"warning: {path.relative_to(ROOT)} H1 {h1!r} differs from expected title {allowed!r}")
         body = body[m.end():]
 
     def fig(m):
@@ -288,8 +290,8 @@ def render_markdown(ch: dict, book: dict, target: str) -> str:
     prefix = f"c{ch['number']:02d}-" if target == "pdf" else ""
     if ch.get("unnumbered") or not ch["md_path"].endswith(".html"):
         expected = ch["title"]
-    else:
-        expected = f"Chapter {ch['number']} — {ch['title']}"
+    else:  # HTML masters may carry a "Chapter N — " prefix on their H1 or just the title
+        expected = (ch["title"], f"Chapter {ch['number']} — {ch['title']}")
     return render_md_file(ROOT / ch["md_path"], expected, book, target, prefix)
 
 
@@ -510,7 +512,7 @@ def build_pdf_html(book: dict) -> str:
                            f'<a class="name" href="#{c["anchor"]}">{esc(c["title"])}</a></li>')
             if c["has_references"]:
                 toc.append(f'<li class="published sub"><a class="name" href="#{c["ref_anchor"]}">'
-                           f'{esc(c["ref_title"] if not c.get("unnumbered") else "Suggested readings")}</a></li>')
+                           f'{esc(c["ref_toc_label"] or c["ref_title"])}</a></li>')
         else:
             toc.append(f'<li class="planned"><span class="num">{esc(toc_num(c))}</span>'
                        f'<span class="name">{esc(c["title"])} <span class="tag">&middot; planned</span></span></li>')
