@@ -10,45 +10,75 @@ from pathlib import Path
 from bs4 import BeautifulSoup
 
 ROOT = Path(__file__).resolve().parent.parent
-BLOCKS = ["h1", "h2", "h3", "h4", "p", "ul", "ol", "li", "blockquote", "table", "hr", "pre"]
+BLOCKS = ["h1", "h2", "h3", "h4", "p", "ul", "ol", "li", "blockquote", "table", "hr", "pre", "div", "article"]
+CHROME = {
+    "chapter-meta", "refs-link", "chapter-kicker", "reading-link", "back-link",
+    "site-bar", "site-bar-inner", "site-title", "site-nav", "chapter-nav", "eyebrow",
+}
 
 
 def norm(s):
     return re.sub(r"\s+", " ", s).strip()
 
 
+def is_chrome(t):
+    for p in [t] + list(t.parents):
+        classes = set(p.get("class") or [])
+        if classes & CHROME:
+            return True
+        if p.name in {"header", "nav", "footer"} and classes & {"site-bar", "chapter-nav", "site-nav"}:
+            return True
+    return False
+
+
 def blocks(root, skip=lambda t: False):
     out = []
     for t in root.find_all(BLOCKS):
-        if skip(t):
+        if t is root or skip(t):
             continue
         out.append((t.name, " ".join(t.get("class", [])), norm(t.get_text()),
                     tuple(a.get("href") for a in t.find_all("a")), t.decode_contents().strip() if t.name != "hr" else ""))
     return out
 
 
+def first_h1_index(blist):
+    for i, b in enumerate(blist):
+        if b[0] == "h1":
+            return i
+    return -1
+
+
 def compare(label, master_path, page_path, drop_master_h1_to):
     m = BeautifulSoup(master_path.read_text(encoding="utf-8"), "html.parser")
-    mroot = m.find(["article", "main"])
-    mb = blocks(mroot)
+    mroot = m.find("main") or m.find("article")
+    mb = blocks(mroot, is_chrome)
     page = BeautifulSoup(page_path.read_text(encoding="utf-8"), "html.parser")
     proot = page.find("article")
-
-    def skip(t):  # site chrome only
-        return any("chapter-meta" in (p.get("class") or []) or "refs-link" in (p.get("class") or [])
-                   or "chapter-kicker" in (t.get("class") or []) for p in [t] + list(t.parents)) \
-            or "chapter-kicker" in (t.get("class") or [])
-    pb = blocks(proot, skip)
-    # the master's first h1 is re-rendered by the template (as kicker + h1)
-    assert mb[0][0] == "h1"
-    exp_h1 = norm(drop_master_h1_to)
+    pb = blocks(proot, is_chrome)
     ok = True
-    if mb[0][2] != exp_h1:
-        print(f"FAIL {label}: master h1 {mb[0][2]!r} != expected {exp_h1!r}"); ok = False
-    rest_m = mb[1:]
-    rest_p = pb[1:]  # pb[0] is the page h1
+    mi, pi = first_h1_index(mb), first_h1_index(pb)
+    if mi < 0 or pi < 0:
+        print(f"FAIL {label}: missing h1 (master {mi}, page {pi})"); return False, mb, mb
+    exp_h1 = norm(drop_master_h1_to)
+    if mb[mi][2] != exp_h1:
+        print(f"FAIL {label}: master h1 {mb[mi][2]!r} != expected {exp_h1!r}"); ok = False
+    if not pb[pi][2]:
+        print(f"FAIL {label}: page h1 is empty"); ok = False
+    elif pb[pi][2] != exp_h1 and pb[pi][2] not in exp_h1 and exp_h1 not in pb[pi][2]:
+        print(f"FAIL {label}: page h1 {pb[pi][2]!r} does not match expected {exp_h1!r}"); ok = False
+    rest_m, rest_p = mb[mi + 1 :], pb[pi + 1 :]
     if len(rest_m) != len(rest_p):
-        print(f"FAIL {label}: block count master {len(rest_m)} vs page {len(rest_p)}"); ok = False
+        print(f"FAIL {label}: block count master {len(rest_m)} vs page {len(rest_p)}")
+        if len(rest_m) != len(rest_p):
+            for i, (a, b) in enumerate(zip(rest_m, rest_p)):
+                if a != b:
+                    print(f"  first text-diff at {i}\n    master: {a[:4]}\n    page:   {b[:4]}")
+                    break
+            if len(rest_m) > len(rest_p):
+                print("  extra master:", rest_m[len(rest_p)][:4])
+            else:
+                print("  extra page:", rest_p[len(rest_m)][:4])
+        ok = False
     for i, (a, b) in enumerate(zip(rest_m, rest_p)):
         if a != b:
             print(f"FAIL {label}: block {i} differs\n  master: {a}\n  page:   {b}"); ok = False; break
@@ -60,23 +90,35 @@ def compare(label, master_path, page_path, drop_master_h1_to):
     return ok, mb, rest_m
 
 
+def expected_chapter_h1(ch):
+    if ch.get("unnumbered") or ch.get("number") == 0:
+        return ch["title"]
+    if ch.get("source", "").endswith(".html"):
+        return f"Chapter {ch['number']} — {ch['title']}"
+    return ch["title"]
+
+
 def main():
     book = json.loads((ROOT / "book.json").read_text(encoding="utf-8"))
     allok = True
     for ch in book["chapters"]:
         if ch["status"] != "published":
             continue
-        name = f"{ch['number']:02d}-{ch['slug']}"
+        unnumbered = bool(ch.get("unnumbered") or ch.get("number") == 0)
+        name = ch.get("slug") if unnumbered else f"{ch['number']:02d}-{ch['slug']}"
         src = ch.get("source")
+        html_path = ROOT / (ch.get("html") or f"chapters/{name}.html")
         if src and src.endswith(".html"):
-            ok, *_ = compare(f"chapter {ch['number']}", ROOT / src, ROOT / "chapters" / f"{name}.html",
-                             f"Chapter {ch['number']} — {ch['title']}")
+            ok, *_ = compare(f"chapter {ch['number']}" if not unnumbered else "introduction",
+                             ROOT / src, html_path, expected_chapter_h1(ch))
             allok &= ok
         refs = ch.get("references")
         if isinstance(refs, dict) and refs.get("source", "").endswith(".html"):
             msrc = ROOT / refs["source"]
+            page = ROOT / (refs.get("html") or f"references/{name}.html")
             h1 = norm(BeautifulSoup(msrc.read_text(encoding="utf-8"), "html.parser").h1.get_text())
-            ok, *_ = compare(f"references {ch['number']}", msrc, ROOT / "references" / f"{name}.html", h1)
+            ok, *_ = compare(f"references {ch['number']}" if not unnumbered else "introduction readings",
+                             msrc, page, h1)
             allok &= ok
     sys.exit(0 if allok else 1)
 

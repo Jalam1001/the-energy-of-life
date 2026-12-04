@@ -61,17 +61,27 @@ def load_book(set_today: bool = False) -> dict:
     book["full_title"] = f"{book['title']}: {book['subtitle']}"
     seen = set()
     for ch in book["chapters"]:
-        ch["name"] = f"{ch['number']:02d}-{ch['slug']}"
+        ch["unnumbered"] = bool(ch.get("unnumbered") or ch.get("number") == 0)
+        ch["kicker"] = ch.get("kicker") or ("Introduction" if ch["unnumbered"] else f"Chapter {ch['number']}")
+        ch["name"] = ch["slug"] if ch["unnumbered"] else f"{ch['number']:02d}-{ch['slug']}"
         ch["md_path"] = ch.get("source") or f"manuscript/{ch['name']}.md"   # chapter source (Markdown or HTML master)
-        ch["html_path"] = f"chapters/{ch['name']}.html"
+        ch["html_path"] = ch.get("html") or f"chapters/{ch['name']}.html"
         ch["blob_url"] = f"{book['repo_url']}/blob/{book['branch']}/{ch['md_path']}"
+        ch["anchor"] = ch.get("anchor") or ("introduction" if ch["unnumbered"] else f"chapter-{ch['number']:02d}")
         refcfg = ch.get("references") or {}
         if isinstance(refcfg, str):
             refcfg = {"source": refcfg}
         ch["ref_md_path"] = refcfg.get("source") or f"references/{ch['name']}.md"
         ch["ref_label"] = refcfg.get("label") or "References for this chapter."
-        ch["ref_html_path"] = f"references/{ch['name']}.html"
+        ch["ref_kicker"] = refcfg.get("kicker") or ch["kicker"]
+        ch["ref_back_label"] = refcfg.get("back_label") or (
+            "← Return to the Introduction" if ch["unnumbered"] else f"Back to Chapter {ch['number']}: {ch['title']}"
+        )
+        ch["ref_html_path"] = refcfg.get("html") or f"references/{ch['name']}.html"
         ch["ref_blob_url"] = f"{book['repo_url']}/blob/{book['branch']}/{ch['ref_md_path']}"
+        ch["ref_anchor"] = refcfg.get("anchor") or (
+            "references-introduction" if ch["unnumbered"] else f"references-{ch['number']:02d}"
+        )
         ch["has_references"] = (ROOT / ch["ref_md_path"]).exists()
         ch["ref_title"] = f"References — {ch['title']}"
         if ch["has_references"]:
@@ -155,6 +165,61 @@ def apply_ol_starts(src: str, body: str) -> str:
     return re.sub(r"<ol(?:\s[^>]*)?>", repl, body)
 
 
+def extract_html_master(src: str, path: Path) -> str:
+    """Return the manuscript fragment from an approved HTML master.
+
+    Site chrome (top bar, pager, footer, and the master's own readings/back
+    links) is removed so the site template can supply navigation. All
+    manuscript text, headings, lists, quotations, and typographic wrappers
+    are left unchanged.
+
+    Masters without site chrome (Chapters 2 and 3) are sliced out of the
+    source as a raw substring so character entities and tag spelling are
+    preserved exactly.
+    """
+    if not re.search(r'class="[^"]*(?:site-bar|chapter-nav|site-nav)', src):
+        m = re.search(r"<(article|main)\b[^>]*>(.*)</\1>", src, re.S)
+        if not m:
+            sys.exit(f"{path.relative_to(ROOT)}: no <article> or <main> element found")
+        return m.group(2)
+    try:
+        from bs4 import BeautifulSoup
+    except ImportError:
+        sys.exit("beautifulsoup4 is required to build HTML masters with site chrome. "
+                 "Run: .venv/bin/pip install -r requirements.txt")
+    soup = BeautifulSoup(src, "html.parser")
+    root = soup.find("main") or soup.find("article")
+    if root is None:
+        sys.exit(f"{path.relative_to(ROOT)}: no <article> or <main> element found")
+    for sel in (".site-bar", "header.site-bar", "nav.site-nav", "nav.chapter-nav",
+                "footer", ".reading-link", ".back-link"):
+        for el in root.select(sel):
+            el.decompose()
+    # Eyebrow becomes the page kicker; drop it so the template does not repeat it.
+    for el in list(root.children):
+        if getattr(el, "name", None) is None:
+            continue
+        if el.name == "p" and "eyebrow" in (el.get("class") or []):
+            el.decompose()
+        break
+    return "".join(str(c) for c in root.children)
+
+
+
+def page_name(ch: dict, refs: bool = False) -> str:
+    return Path(ch["ref_html_path"] if refs else ch["html_path"]).name
+
+
+def nav_label(ch: dict) -> str:
+    if ch.get("unnumbered"):
+        return f"Introduction — {ch['title']}"
+    return f"{ch['number']}. {ch['title']}"
+
+
+def toc_num(ch: dict) -> str:
+    return "Introduction." if ch.get("unnumbered") else f"{ch['number']}."
+
+
 def render_md_file(path: Path, expected_h1: str | None, book: dict, target: str, id_prefix: str = "") -> str:
     """Render a source file (Markdown, or an approved HTML master) to an HTML fragment.
 
@@ -164,10 +229,7 @@ def render_md_file(path: Path, expected_h1: str | None, book: dict, target: str,
     """
     src = path.read_text(encoding="utf-8")
     if path.suffix == ".html":
-        m = re.search(r"<(article|main)\b[^>]*>(.*)</\1>", src, re.S)
-        if not m:
-            sys.exit(f"{path.relative_to(ROOT)}: no <article> or <main> element found")
-        body = m.group(2)
+        body = extract_html_master(src, path)
     else:
         md = markdown.Markdown(
             extensions=["footnotes", "tables", "fenced_code", "attr_list", "md_in_html", "sane_lists", "toc"],
@@ -216,7 +278,7 @@ def render_md_file(path: Path, expected_h1: str | None, book: dict, target: str,
         body = re.sub(
             r'href="#([^"]+)"',
             lambda m: f'href="#{id_prefix}{m.group(1)}"'
-            if not m.group(1).startswith(("chapter-", "references-")) else m.group(0),
+            if not m.group(1).startswith(("chapter-", "references-", "introduction")) else m.group(0),
             body,
         )
     return body
@@ -224,7 +286,10 @@ def render_md_file(path: Path, expected_h1: str | None, book: dict, target: str,
 
 def render_markdown(ch: dict, book: dict, target: str) -> str:
     prefix = f"c{ch['number']:02d}-" if target == "pdf" else ""
-    expected = f"Chapter {ch['number']} — {ch['title']}" if ch["md_path"].endswith(".html") else ch["title"]
+    if ch.get("unnumbered") or not ch["md_path"].endswith(".html"):
+        expected = ch["title"]
+    else:
+        expected = f"Chapter {ch['number']} — {ch['title']}"
     return render_md_file(ROOT / ch["md_path"], expected, book, target, prefix)
 
 
@@ -269,14 +334,27 @@ def build_index(book: dict) -> str:
     first = next((c for c in chapters if c["published"]), None)
     items = []
     for c in chapters:
+        kind = "front" if c.get("unnumbered") else ""
+        if c.get("unnumbered"):
+            label = f"Introduction. {c['title']}"
+            if c["published"]:
+                items.append(
+                    f'<li class="published front"><span class="name">'
+                    f'<a href="{c["html_path"]}">{esc(label)}</a></span>'
+                    f'<span class="badge sans published">Published</span></li>')
+            else:
+                items.append(
+                    f'<li class="planned front"><span class="name">{esc(label)}</span>'
+                    f'<span class="badge sans">Planned</span></li>')
+            continue
         if c["published"]:
             items.append(
-                f'<li class="published"><span class="num sans">{c["number"]}.</span>'
+                f'<li class="published"><span class="num sans">{esc(toc_num(c))}</span>'
                 f'<span class="name"><a href="{c["html_path"]}">{esc(c["title"])}</a></span>'
                 f'<span class="badge sans published">Published</span></li>')
         else:
             items.append(
-                f'<li class="planned"><span class="num sans">{c["number"]}.</span>'
+                f'<li class="planned"><span class="num sans">{esc(toc_num(c))}</span>'
                 f'<span class="name">{esc(c["title"])}</span>'
                 f'<span class="badge sans">Planned</span></li>')
     start = (f'<a class="btn primary sans" href="{first["html_path"]}">Start reading</a>' if first else "")
@@ -321,15 +399,18 @@ def pager(book: dict, ch: dict, depth_to_root: str = "../") -> str:
     prev = next((c for c in reversed(pubs) if c["number"] < ch["number"]), None)
     nxt = next((c for c in pubs if c["number"] > ch["number"]), None)
     if prev:
-        p = f'<a class="prev" href="{prev["name"]}.html" rel="prev"><span class="dir sans">&larr; Previous</span>{prev["number"]}. {esc(prev["title"])}</a>'
+        p = (f'<a class="prev" href="{esc(page_name(prev))}" rel="prev">'
+             f'<span class="dir sans">&larr; Previous</span>{esc(nav_label(prev))}</a>')
     else:
         p = '<span class="prev"><span class="dir sans">&larr; Previous</span>Start of the book</span>'
     if nxt:
-        n = f'<a class="next" href="{nxt["name"]}.html" rel="next"><span class="dir sans">Next &rarr;</span>{nxt["number"]}. {esc(nxt["title"])}</a>'
+        n = (f'<a class="next" href="{esc(page_name(nxt))}" rel="next">'
+             f'<span class="dir sans">Next &rarr;</span>{esc(nav_label(nxt))}</a>')
     else:
         later = next((c for c in book["chapters"] if c["number"] > ch["number"]), None)
         if later:
-            n = f'<span class="next"><span class="dir sans">Next &rarr;</span>{later["number"]}. {esc(later["title"])} (planned)</span>'
+            n = (f'<span class="next"><span class="dir sans">Next &rarr;</span>'
+                 f'{esc(nav_label(later))} (planned)</span>')
         else:
             n = '<span class="next"><span class="dir sans">Next &rarr;</span>End of the book</span>'
     mid = f'<a class="mid" href="{depth_to_root}index.html#toc"><span class="dir sans">Contents</span>Table of contents</a>'
@@ -357,7 +438,7 @@ def build_chapter(book: dict, ch: dict) -> str:
 <a href="../{esc(book['pdf'])}">Download PDF</a>
 </div></div>
 <article>
-<p class="chapter-kicker sans">Chapter {ch['number']}</p>
+<p class="chapter-kicker sans">{esc(ch['kicker'])}</p>
 <h1>{esc(ch['title'])}</h1>
 {body}
 {chapter_refs_link(ch)}<div class="chapter-meta sans">
@@ -376,20 +457,25 @@ def build_references(book: dict, ch: dict) -> str:
     body = render_references(ch, book, "web")
     canonical = book["site_url"] + ch["ref_html_path"]
     title = f"{ch['ref_title']} — {book['title']}"
-    desc = f"References for Chapter {ch['number']}, {ch['title']}, in {book['full_title']}."
+    if ch.get("unnumbered"):
+        desc = f"Suggested readings for the Introduction, {ch['title']}, in {book['full_title']}."
+        back_nav = ch["kicker"]
+    else:
+        desc = f"References for Chapter {ch['number']}, {ch['title']}, in {book['full_title']}."
+        back_nav = f"Chapter {ch['number']}"
     return head(book, title, "../", desc, canonical) + f"""<body>
 <div class="topbar sans"><div class="wrap">
-<a href="../{esc(ch['html_path'])}">&larr; Chapter {ch['number']}</a>
+<a href="../{esc(ch['html_path'])}">&larr; {esc(back_nav)}</a>
 <a href="../index.html">Contents</a>
 <span class="book">{esc(book['title'])}</span>
 <a href="../{esc(book['pdf'])}">Download PDF</a>
 </div></div>
 <article class="references">
-<p class="chapter-kicker sans">Chapter {ch['number']}</p>
+<p class="chapter-kicker sans">{esc(ch['ref_kicker'])}</p>
 <h1>{esc(ch['ref_title'])}</h1>
 {body}
 <div class="chapter-meta sans">
-<p><a href="../{esc(ch['html_path'])}">Back to Chapter {ch['number']}: {esc(ch['title'])}</a></p>
+<p><a href="../{esc(ch['html_path'])}">{esc(ch['ref_back_label'])}</a></p>
 <p><a href="../index.html">Contents</a> &middot; <a href="{esc(ch['ref_blob_url'])}">View the {source_kind(ch['ref_md_path'])} on GitHub</a> ({esc(ch['ref_md_path'])})</p>
 <p><a href="../{esc(book['pdf'])}">Download the current PDF</a> &middot; Edition of {esc(book['edition_long'])}</p>
 </div>
@@ -417,28 +503,31 @@ def build_pdf_html(book: dict) -> str:
     toc = []
     for c in book["chapters"]:
         if c["published"]:
-            toc.append(f'<li class="published"><span class="num">{c["number"]}.</span>'
-                       f'<a class="name" href="#chapter-{c["number"]:02d}">{esc(c["title"])}</a></li>')
+            if c.get("unnumbered"):
+                toc.append(f'<li class="published front"><a class="name" href="#{c["anchor"]}">Introduction. {esc(c["title"])}</a></li>')
+            else:
+                toc.append(f'<li class="published"><span class="num">{esc(toc_num(c))}</span>'
+                           f'<a class="name" href="#{c["anchor"]}">{esc(c["title"])}</a></li>')
             if c["has_references"]:
-                toc.append(f'<li class="published sub"><a class="name" href="#references-{c["number"]:02d}">'
-                           f'{esc(c["ref_title"])}</a></li>')
+                toc.append(f'<li class="published sub"><a class="name" href="#{c["ref_anchor"]}">'
+                           f'{esc(c["ref_title"] if not c.get("unnumbered") else "Suggested readings")}</a></li>')
         else:
-            toc.append(f'<li class="planned"><span class="num">{c["number"]}.</span>'
+            toc.append(f'<li class="planned"><span class="num">{esc(toc_num(c))}</span>'
                        f'<span class="name">{esc(c["title"])} <span class="tag">&middot; planned</span></span></li>')
     secs = []
     for c in pubs:
         ref_line = ""
         if c["has_references"]:
-            ref_line = (f'<p class="chapter-refs"><a href="#references-{c["number"]:02d}">'
+            ref_line = (f'<p class="chapter-refs"><a href="#{c["ref_anchor"]}">'
                         f'{esc(c["ref_label"])}</a></p>\n')
-        secs.append(f"""<section class="chapter" id="chapter-{c['number']:02d}">
-<header><p class="chapter-kicker">Chapter {c['number']}</p><h1>{esc(c['title'])}</h1></header>
+        secs.append(f"""<section class="chapter" id="{c['anchor']}">
+<header><p class="chapter-kicker">{esc(c['kicker'])}</p><h1>{esc(c['title'])}</h1></header>
 {render_markdown(c, book, 'pdf')}
 {ref_line}<p class="srcnote" style="font-size:8pt;color:#6f655b;margin-top:2em">Source: <a href="{esc(c['blob_url'])}">{esc(c['md_path'])}</a> &middot; Online: <a href="{esc(book['site_url'] + c['html_path'])}">{esc(c['html_path'])}</a></p>
 </section>""")
         if c["has_references"]:
-            secs.append(f"""<section class="references" id="references-{c['number']:02d}">
-<header><p class="chapter-kicker">Chapter {c['number']}</p><h1>{esc(c['ref_title'])}</h1></header>
+            secs.append(f"""<section class="references" id="{c['ref_anchor']}">
+<header><p class="chapter-kicker">{esc(c['ref_kicker'])}</p><h1>{esc(c['ref_title'])}</h1></header>
 {render_references(c, book, 'pdf')}
 <p class="srcnote" style="font-size:8pt;color:#6f655b;margin-top:2em">Source: <a href="{esc(c['ref_blob_url'])}">{esc(c['ref_md_path'])}</a> &middot; Online: <a href="{esc(book['site_url'] + c['ref_html_path'])}">{esc(c['ref_html_path'])}</a></p>
 </section>""")

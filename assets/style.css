@@ -39,6 +39,8 @@ h2.section{font-size:1.5rem;margin:3rem 0 1rem;padding-top:1.5rem;border-top:1px
 ol.toc{list-style:none;margin:0;padding:0}
 ol.toc li{display:flex;gap:.9rem;align-items:baseline;padding:.8rem 0;border-bottom:1px solid var(--rule)}
 ol.toc .num{flex:0 0 2.2rem;text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+ol.toc li.front{align-items:flex-start}
+ol.toc li.front .name{flex:1}
 ol.toc .name{flex:1 1 auto}
 ol.toc a{font-weight:600}
 ol.toc li.planned .name{color:var(--planned)}
@@ -106,3 +108,27 @@ article a{overflow-wrap:anywhere}
 article.references h2{font-size:1.35rem;margin:2.75rem 0 1rem;padding-top:1.5rem;border-top:1px solid var(--rule)}
 article.references h3{font-size:1.08rem;line-height:1.35;margin:1.75rem 0 .35rem}
 article.references h3 + p{margin-top:.35em}
+
+/* Introduction typography from the approved HTML master (site palette). */
+article .deck{margin:0 0 1.25em;font-size:1.2rem;line-height:1.6;color:var(--muted)}
+article hr.opening-rule{width:5.5rem;height:3px;margin:1.6rem 0 1.8rem;border:0;background:var(--accent);opacity:.7}
+article .lead::first-letter{float:left;margin:.06em .1em 0 0;color:var(--accent);font-size:3.3em;font-weight:700;line-height:.8}
+article .concept{margin:1.8rem 0;padding:1.15rem 1.1rem;border:1px solid var(--rule);border-radius:.6rem;
+  background:var(--card);text-align:center;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  font-size:clamp(.95rem,3.4vw,1.12rem);font-weight:650;line-height:1.55}
+article .concept span{display:inline-block;margin:2px 4px;color:var(--accent)}
+article .evidence-list{margin:0 0 1.4em;padding-left:1.35rem}
+article .evidence-list li{margin:.45em 0}
+article .closing{margin-top:2.5rem;padding-top:1.5rem;border-top:1px solid var(--rule)}
+article.references .note, article .note{margin:1.5rem 0 1.8rem;padding:1rem 1.1rem;border-left:3px solid var(--accent);
+  background:var(--card);color:var(--ink)}
+article.references article.reading{margin:0 0 1.1rem;padding:1rem 1.1rem;border:1px solid var(--rule);
+  border-radius:.55rem;background:var(--card)}
+article.references article.reading h3{margin:.1rem 0 .35rem;padding:0;border:0;font-size:1.05rem}
+article.references article.reading p{margin:0}
+article.references a.url{display:block;margin-top:.45rem;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  font-size:.82rem;line-height:1.45;overflow-wrap:anywhere}
+@media (max-width:34rem){
+  article .lead::first-letter{font-size:2.7em;margin:.08em .08em 0 0}
+  article .concept{padding:.9rem .7rem}
+}
