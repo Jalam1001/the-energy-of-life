@@ -10,7 +10,7 @@ from pathlib import Path
 from bs4 import BeautifulSoup
 
 ROOT = Path(__file__).resolve().parent.parent
-BLOCKS = ["h1", "h2", "h3", "h4", "p", "ul", "ol", "li", "blockquote", "table", "hr", "pre", "div", "article"]
+BLOCKS = ["h1", "h2", "h3", "h4", "p", "ul", "ol", "li", "blockquote", "table", "hr", "pre", "div", "article", "section", "figure", "figcaption"]
 CHROME = {
     "chapter-meta", "refs-link", "chapter-kicker", "reading-link", "back-link",
     "site-bar", "site-bar-inner", "site-title", "site-nav", "chapter-nav", "eyebrow", "back",

@@ -182,7 +182,14 @@ def extract_html_master(src: str, path: Path) -> str:
         m = re.search(r"<(article|main)\b[^>]*>(.*)</\1>", src, re.S)
         if not m:
             sys.exit(f"{path.relative_to(ROOT)}: no <article> or <main> element found")
-        return m.group(2)
+        body = m.group(2)
+        # Page chrome some masters carry inside <main>: a bare "The Energy of Life · Chapter N"
+        # breadcrumb, and a <header> wrapping a small kicker, the <h1> and a subtitle line. The
+        # site template supplies the first two; the <h1> is re-rendered and the subtitle kept.
+        body = re.sub(r"^\s*<nav>\s*The Energy of Life\s*·[^<]*</nav>\s*", "", body)
+        body = re.sub(r"^\s*<header>\s*<small>[^<]*</small>\s*(<h1\b.*?</h1>)\s*(.*?)</header>",
+                      r"\1\2", body, count=1, flags=re.S)
+        return body
     try:
         from bs4 import BeautifulSoup
     except ImportError:
@@ -275,8 +282,16 @@ def render_md_file(path: Path, expected_h1: str | None, book: dict, target: str,
         return f'href="{esc(new)}"'
     body = re.sub(r'href="([^"]+)"', link, body)
 
+    if target == "pdf" and "<svg" in body:
+        # WeasyPrint ignores page CSS for SVG text: give each inline SVG a font that fits the
+        # master's label boxes, and (as on the web) shrink the one label that is wider than its box.
+        body = body.replace("<svg ", '<svg font-family="Liberation Sans, Arimo, Arial, Helvetica, sans-serif" ')
+        body = re.sub(r'(<text\b[^>]*?) font-size="11"([^>]*?\bx="257\.0" y="265\.0">Androgen)', r'\1 font-size="8.9"\2', body)
+        body = re.sub(r'(<text\b[^>]*?) font-size="11"( font-weight="bold")', r'\1 font-size="10.3"\2', body)
     if target == "pdf" and id_prefix:
         body = re.sub(r'(?<=\s)id="([^"]+)"', lambda m: f'id="{id_prefix}{m.group(1)}"', body)
+        # inline-SVG references (marker-end="url(#arrow3)") must follow their prefixed ids
+        body = re.sub(r'url\(#([^)]+)\)', lambda m: f"url(#{id_prefix}{m.group(1)})", body)
         body = re.sub(
             r'href="#([^"]+)"',
             lambda m: f'href="#{id_prefix}{m.group(1)}"'

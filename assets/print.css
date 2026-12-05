@@ -97,3 +97,10 @@ article.entry, .entry{margin:0 0 .7em;padding:.55em .6em;border:.5pt solid #d8cb
 .entry h3{font-size:10.5pt;margin:0 0 .2em}
 .entry p{margin:0;font-size:10pt}
 .tag{display:inline-block;margin-right:.4em;padding:0 .4em;border:.5pt solid #b9906f;border-radius:6pt;font-size:7pt;letter-spacing:.06em;text-transform:uppercase;color:#6f655b}
+
+.subtitle{font-style:italic;margin:-.2em 0 1em}
+figure{margin:1em 0;padding:.5em;border:.5pt solid #d8cbb5;text-align:center;page-break-inside:avoid}
+figure svg{display:block;margin:0 auto;max-width:100%;height:auto}
+figcaption{margin-top:.5em;font-size:8.5pt;line-height:1.4;color:#6f655b}
+section>article{margin:0 0 .6em;page-break-inside:avoid}
+section>article p{margin:.15em 0}
