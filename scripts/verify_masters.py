@@ -28,6 +28,13 @@ def is_chrome(t):
             return True
         if p.name in {"header", "nav", "footer"} and classes & {"site-bar", "chapter-nav", "site-nav"}:
             return True
+        # Bare <footer> in a master is site chrome (readings/back links).
+        if p.name == "footer":
+            return True
+    # Kicker line inside a master's <header> ("The Energy of Life · Chapter N").
+    if t.name == "p" and t.parent is not None and t.parent.name == "header":
+        if norm(t.get_text()).startswith("The Energy of Life"):
+            return True
     return False
 
 

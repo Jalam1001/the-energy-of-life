@@ -179,16 +179,33 @@ def extract_html_master(src: str, path: Path) -> str:
     preserved exactly.
     """
     if not re.search(r'class="[^"]*(?:site-bar|chapter-nav|site-nav)', src):
-        m = re.search(r"<(article|main)\b[^>]*>(.*)</\1>", src, re.S)
-        if not m:
+        main = re.search(r"<main\b[^>]*>(.*)</main>", src, re.S)
+        article = re.search(r"<article\b[^>]*>(.*)</article>", src, re.S)
+        if main:
+            inner = main.group(1)
+            # Unwrap a single outer <article> (not inner entry articles) once any
+            # trailing <footer> of readings/back links has been removed.
+            trimmed = re.sub(r"\s*<footer\b[^>]*>.*?</footer>\s*$", "", inner, count=1, flags=re.S)
+            wrap = re.match(r"\s*<article\b[^>]*>(.*)</article>\s*$", trimmed, re.S)
+            body = wrap.group(1) if wrap else trimmed
+        elif article:
+            body = article.group(1)
+        else:
             sys.exit(f"{path.relative_to(ROOT)}: no <article> or <main> element found")
-        body = m.group(2)
-        # Page chrome some masters carry inside <main>: a bare "The Energy of Life · Chapter N"
-        # breadcrumb, and a <header> wrapping a small kicker, the <h1> and a subtitle line. The
-        # site template supplies the first two; the <h1> is re-rendered and the subtitle kept.
+        # Page chrome some masters carry inside the manuscript root: a bare
+        # "The Energy of Life · Chapter N" breadcrumb <nav>, a <header> wrapping a
+        # kicker plus the <h1> and any deck/lede, and a trailing <footer>. The
+        # site template supplies the chrome; the <h1> is re-rendered and the
+        # remaining header text is kept.
         body = re.sub(r"^\s*<nav>\s*The Energy of Life\s*·[^<]*</nav>\s*", "", body)
-        body = re.sub(r"^\s*<header>\s*<small>[^<]*</small>\s*(<h1\b.*?</h1>)\s*(.*?)</header>",
-                      r"\1\2", body, count=1, flags=re.S)
+        body = re.sub(
+            r"^\s*<header>\s*(?:<(?:p|small)[^>]*>.*?</(?:p|small)>\s*)?(<h1\b.*?</h1>)(.*?</header>)",
+            lambda m: m.group(1) + re.sub(r"</header>\s*$", "", m.group(2)),
+            body,
+            count=1,
+            flags=re.S,
+        )
+        body = re.sub(r"\s*<footer\b[^>]*>.*?</footer>\s*$", "", body, count=1, flags=re.S)
         return body
     try:
         from bs4 import BeautifulSoup
@@ -228,6 +245,34 @@ def toc_num(ch: dict) -> str:
     return "Introduction." if ch.get("unnumbered") else f"{ch['number']}."
 
 
+
+def rewrite_pdf_internal_hrefs(body: str, book: dict) -> str:
+    """Turn chapter and readings page hrefs into in-PDF anchors, keeping fragments."""
+    routes = []
+    site = book.get("site_url") or ""
+    for c in book["chapters"]:
+        prefix = f"c{c['number']:02d}-"
+        for path in filter(None, [c.get("html_path"), Path(c.get("html_path") or "").name]):
+            routes.append((path, site + path if site else "", c["anchor"], prefix))
+        if c.get("has_references"):
+            rprefix = f"r{c['number']:02d}-"
+            for path in filter(None, [c.get("ref_html_path"), Path(c.get("ref_html_path") or "").name]):
+                routes.append((path, site + path if site else "", c["ref_anchor"], rprefix))
+
+    def repl(m: re.Match) -> str:
+        href = html.unescape(m.group(1))
+        if href.startswith(("#", "mailto:", "tel:")):
+            return m.group(0)
+        path, frag = href.split("#", 1) if "#" in href else (href, "")
+        path = path.strip()
+        for rel, absurl, anchor, prefix in routes:
+            if path == rel or path.endswith("/" + rel) or (absurl and path == absurl):
+                return f'href="#{prefix + frag if frag else anchor}"'
+        return m.group(0)
+
+    return re.sub(r'href="([^"]+)"', repl, body)
+
+
 def render_md_file(path: Path, expected_h1: str | None, book: dict, target: str, id_prefix: str = "") -> str:
     """Render a source file (Markdown, or an approved HTML master) to an HTML fragment.
 
@@ -238,6 +283,8 @@ def render_md_file(path: Path, expected_h1: str | None, book: dict, target: str,
     src = path.read_text(encoding="utf-8")
     if path.suffix == ".html":
         body = extract_html_master(src, path)
+        if target == "pdf":
+            body = apply_ol_starts(src, body)
     else:
         md = markdown.Markdown(
             extensions=["footnotes", "tables", "fenced_code", "attr_list", "md_in_html", "sane_lists", "toc"],
@@ -295,9 +342,10 @@ def render_md_file(path: Path, expected_h1: str | None, book: dict, target: str,
         body = re.sub(
             r'href="#([^"]+)"',
             lambda m: f'href="#{id_prefix}{m.group(1)}"'
-            if not m.group(1).startswith(("chapter-", "references-", "introduction")) else m.group(0),
+            if not m.group(1).startswith(("chapter-", "references-", "introduction", "c0", "r0")) else m.group(0),
             body,
         )
+        body = rewrite_pdf_internal_hrefs(body, book)
     return body
 
 
