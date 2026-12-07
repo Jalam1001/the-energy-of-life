@@ -50,9 +50,7 @@
                     "label": "Suggested readings and references for Chapter 6",
                     "back_label": "Return to Chapter 6",
                     "toc_label": "Suggested readings for Chapter 6"}},
-    {"number": 7,  "title": "Brain Energy and Metabolic Psychiatry", "slug": "brain-energy-and-metabolic-psychiatry", "status": "planned"},
-    {"number": 8,  "title": "Light and Other Physical Therapies", "slug": "light-and-other-physical-therapies", "status": "planned"},
-    {"number": 9,  "title": "Food, Exercise, Sleep, and Meditation", "slug": "food-exercise-sleep-and-meditation", "status": "planned"},
-    {"number": 10, "title": "Open Questions and Future Research", "slug": "open-questions-and-future-research", "status": "planned"}
+    {"number": 7,  "title": "Mitochondria and the Electromagnetic Spectrum", "slug": "mitochondria-and-the-electromagnetic-spectrum", "status": "planned"},
+    {"number": 8,  "title": "Mitochondrial Medicine", "slug": "mitochondrial-medicine", "status": "planned"}
   ]
 }
