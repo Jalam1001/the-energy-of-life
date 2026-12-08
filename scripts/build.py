@@ -37,6 +37,13 @@ except ImportError:  # pragma: no cover
              "then:  .venv/bin/python scripts/build.py")
 
 ROOT = Path(__file__).resolve().parent.parent
+
+# The designed cover image, stored byte-identical to the approved original (never cropped or retouched).
+COVER_REL = "figures/cover.png"
+COVER_PATH = ROOT / COVER_REL
+COVER_ABS = COVER_PATH.as_uri()
+COVER_W, COVER_H = 1122, 1402
+COVER_ALT = "Cover of The Energy of Life: Bioenergetics, Health, and Healing, by Javed Alam"
 BOOK = ROOT / "book.json"
 MD_DIR = ROOT / "manuscript"
 CH_DIR = ROOT / "chapters"
@@ -658,6 +665,7 @@ def build_index(book: dict) -> str:
     n_pub = sum(c["published"] for c in chapters)
     return head(book, book["full_title"], "", book["description"], book["site_url"]) + f"""<body>
 <main class="wrap">
+<figure class="cover-art"><img src="{COVER_REL}" width="{COVER_W}" height="{COVER_H}" alt="{esc(COVER_ALT)}"></figure>
 <header class="hero">
 <p class="kicker sans">{esc(book['kind'])}</p>
 <h1 class="title">{esc(book['title'])}: {esc(book['subtitle'])}</h1>
@@ -826,6 +834,26 @@ def build_404(book: dict) -> str:
 
 
 # ----------------------------------------------------------------- PDF
+def cover_art_css() -> str:
+    """CSS for the full-page PDF cover: the stored image, unchanged, fitted to the page width, with
+    the bands above and below filled by a gradient from the image's own top-edge colour to its
+    bottom-edge colour (median of each edge row, so the page shows no contrasting margin)."""
+    from PIL import Image
+    im = Image.open(COVER_PATH).convert("RGB")
+    w, h = im.size
+    def edge(y: int) -> str:
+        px = [im.getpixel((x, y)) for x in range(int(w * .1), int(w * .9))]
+        med = [sorted(c[i] for c in px)[len(px) // 2] for i in range(3)]
+        return "rgb(%d,%d,%d)" % tuple(med)
+    page_w, page_h = 396.0, 612.0  # 5.5in x 8.5in in pt
+    img_h = page_w * h / w
+    band = (page_h - img_h) / 2
+    return (f"@page coverart{{size:5.5in 8.5in;margin:0;background:linear-gradient({edge(0)} {band:.2f}pt,{edge(h-1)} {page_h-band:.2f}pt);"
+            f"@top-center{{content:none}}@bottom-center{{content:none}}}}"
+            f".cover-art-page{{page:coverart;page-break-after:always;margin:0;padding:{band:.2f}pt 0 0 0}}"
+            f".cover-art-page img{{display:block;width:{page_w:.0f}pt;height:{img_h:.2f}pt;max-width:none;max-height:none;margin:0}}")
+
+
 def build_pdf_html(book: dict) -> str:
     pubs = [c for c in book["chapters"] if c["published"]]
     toc = []
@@ -877,7 +905,9 @@ def build_pdf_html(book: dict) -> str:
 <meta name="keywords" content="bioenergetics, mitochondria, health, healing, ATP, metabolism">
 <meta name="dcterms.created" content="{created}">
 <meta name="generator" content="scripts/build.py">
+<style>{cover_art_css()}</style>
 </head><body>
+<section class="cover-art-page"><img src="{COVER_ABS}" alt="{esc(COVER_ALT)}"></section>
 <section class="cover">
 <p class="kicker">{esc(book['kind'])}</p>
 <h1>{esc(book['title'])}</h1>

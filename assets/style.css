@@ -22,7 +22,9 @@ a:hover{text-decoration-thickness:2px}
 .topbar a:hover{text-decoration:underline}
 .topbar .book{color:var(--muted)}
 /* home */
-.hero{padding:3.5rem 0 1.5rem}
+.cover-art{margin:1.5rem 0 0;padding:0}
+.cover-art img{display:block;width:100%;height:auto;max-width:100%}
+.hero{padding:2rem 0 1.5rem}
 .kicker{font-size:.8rem;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:0 0 1rem}
 h1.title{font-size:clamp(2.2rem,8vw,3.4rem);line-height:1.1;margin:0 0 .4rem;font-weight:700;letter-spacing:-.01em}
 .subtitle{font-size:clamp(1.2rem,4.5vw,1.55rem);font-style:italic;color:var(--muted);margin:0 0 1rem;line-height:1.35}
