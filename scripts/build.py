@@ -59,6 +59,10 @@ def load_book(set_today: bool = False) -> dict:
     d = dt.date.fromisoformat(book["edition_date"])
     book["edition_long"] = f"{d.strftime('%B')} {d.day}, {d.year}"
     book["full_title"] = f"{book['title']}: {book['subtitle']}"
+    # Edition label shown wherever the edition is identified: "Version 0.1 · December 8, 2026".
+    version = str(book.get("version") or "").strip()
+    book["version_label"] = f"Version {version}" if version else ""
+    book["edition_label"] = " &middot; ".join(esc(x) for x in (book["version_label"], book["edition_long"]) if x)
     seen = set()
     for ch in book["chapters"]:
         ch["unnumbered"] = bool(ch.get("unnumbered") or ch.get("number") == 0)
@@ -615,7 +619,7 @@ def head(book: dict, title: str, depth: str, desc: str, canonical: str) -> str:
 def site_footer(book: dict, depth: str) -> str:
     return f"""<footer class="site sans">
 <p><strong>{esc(book['full_title'])}</strong> &middot; {esc(book['author'])} &middot; {esc(book['kind'])}</p>
-<p>Current edition: {esc(book['edition_long'])} &middot;
+<p>Current edition: {book['edition_label']} &middot;
 <a href="{depth}{esc(book['pdf'])}">Download the PDF</a> &middot;
 <a href="{esc(book['repo_url'])}">GitHub repository</a></p>
 <p>This is a living manuscript. Pages are revised as the research develops.</p>
@@ -661,7 +665,7 @@ def build_index(book: dict) -> str:
 <p class="lede">{esc(book['description'])}</p>
 <div class="actions">
 {start}
-<a class="btn secondary sans" href="{esc(book['pdf'])}">Download the PDF<small>Current edition &middot; {esc(book['edition_long'])}</small></a>
+<a class="btn secondary sans" href="{esc(book['pdf'])}">Download the PDF<small>Current edition &middot; {book['edition_label']}</small></a>
 <a class="btn secondary sans" href="{esc(book['repo_url'])}">GitHub repository</a>
 </div>
 </header>
@@ -738,7 +742,7 @@ def build_chapter(book: dict, ch: dict) -> str:
 {body}
 {chapter_refs_link(ch)}<div class="chapter-meta sans">
 <p><a href="{esc(ch['blob_url'])}">View the {source_kind(ch['md_path'])} on GitHub</a> ({esc(ch['md_path'])})</p>
-<p><a href="../{esc(book['pdf'])}">Download the current PDF</a> &middot; Edition of {esc(book['edition_long'])}</p>
+<p><a href="../{esc(book['pdf'])}">Download the current PDF</a> &middot; {book['edition_label']}</p>
 </div>
 </article>
 {pager(book, ch)}
@@ -772,7 +776,7 @@ def build_references(book: dict, ch: dict) -> str:
 <div class="chapter-meta sans">
 <p><a href="../{esc(ch['html_path'])}">{esc(ch['ref_back_label'])}</a></p>
 <p><a href="../index.html">Contents</a> &middot; <a href="{esc(ch['ref_blob_url'])}">View the {source_kind(ch['ref_md_path'])} on GitHub</a> ({esc(ch['ref_md_path'])})</p>
-<p><a href="../{esc(book['pdf'])}">Download the current PDF</a> &middot; Edition of {esc(book['edition_long'])}</p>
+<p><a href="../{esc(book['pdf'])}">Download the current PDF</a> &middot; {book['edition_label']}</p>
 </div>
 </article>
 <div class="wrap">{site_footer(book, "../")}</div>
@@ -801,7 +805,7 @@ def build_section_readings(book: dict, ch: dict, rd: dict) -> str:
 <div class="chapter-meta sans">
 <p><a href="{esc(back)}">{esc(rd['back_label'])}</a></p>
 <p><a href="../index.html">Contents</a> &middot; <a href="{esc(rd['blob_url'])}">View the approved HTML source on GitHub</a> ({esc(rd['source'])})</p>
-<p><a href="../{esc(book['pdf'])}">Download the current PDF</a> &middot; Edition of {esc(book['edition_long'])}</p>
+<p><a href="../{esc(book['pdf'])}">Download the current PDF</a> &middot; {book['edition_label']}</p>
 </div>
 </article>
 <div class="wrap">{site_footer(book, "../")}</div>
@@ -879,7 +883,7 @@ def build_pdf_html(book: dict) -> str:
 <h1>{esc(book['title'])}</h1>
 <p class="subtitle">{esc(book['subtitle'])}</p>
 <p class="byline">{esc(book['author'])}</p>
-<p class="edition">Edition of {esc(book['edition_long'])}</p>
+<p class="edition">{book['edition_label']}</p>
 <p class="desc">{esc(book['description'])}</p>
 <p class="links"><strong>Read online</strong> <a href="{esc(book['site_url'])}">{esc(book['site_url'])}</a><br>
 <strong>Repository</strong> <a href="{esc(book['repo_url'])}">{esc(book['repo_url'])}</a></p>
