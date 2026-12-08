@@ -835,23 +835,19 @@ def build_404(book: dict) -> str:
 
 # ----------------------------------------------------------------- PDF
 def cover_art_css() -> str:
-    """CSS for the full-page PDF cover: the stored image, unchanged, fitted to the page width, with
-    the bands above and below filled by a gradient from the image's own top-edge colour to its
-    bottom-edge colour (median of each edge row, so the page shows no contrasting margin)."""
+    """CSS for the PDF cover page: the stored image, unchanged, scaled proportionally to fill the
+    first PDF page edge to edge, with no bands, no crop, and no stretch. This is done by giving only
+    the first page the image's own proportions: width 5.5in, height 5.5in x 1402 / 1122
+    (about 6.872549in). Every later page stays 5.5in x 8.5in (see assets/print.css)."""
     from PIL import Image
-    im = Image.open(COVER_PATH).convert("RGB")
-    w, h = im.size
-    def edge(y: int) -> str:
-        px = [im.getpixel((x, y)) for x in range(int(w * .1), int(w * .9))]
-        med = [sorted(c[i] for c in px)[len(px) // 2] for i in range(3)]
-        return "rgb(%d,%d,%d)" % tuple(med)
-    page_w, page_h = 396.0, 612.0  # 5.5in x 8.5in in pt
-    img_h = page_w * h / w
-    band = (page_h - img_h) / 2
-    return (f"@page coverart{{size:5.5in 8.5in;margin:0;background:linear-gradient({edge(0)} {band:.2f}pt,{edge(h-1)} {page_h-band:.2f}pt);"
+    w, h = Image.open(COVER_PATH).size
+    page_w_in = 5.5
+    page_h_in = page_w_in * h / w
+    return (f"@page coverart{{size:{page_w_in}in {page_h_in:.8f}in;margin:0;"
             f"@top-center{{content:none}}@bottom-center{{content:none}}}}"
-            f".cover-art-page{{page:coverart;page-break-after:always;margin:0;padding:{band:.2f}pt 0 0 0}}"
-            f".cover-art-page img{{display:block;width:{page_w:.0f}pt;height:{img_h:.2f}pt;max-width:none;max-height:none;margin:0}}")
+            f".cover-art-page{{page:coverart;page-break-after:always;margin:0;padding:0}}"
+            f".cover-art-page img{{display:block;width:{page_w_in}in;height:{page_h_in:.8f}in;"
+            f"max-width:none;max-height:none;margin:0}}")
 
 
 def build_pdf_html(book: dict) -> str:
