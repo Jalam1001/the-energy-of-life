@@ -174,3 +174,9 @@ article figure svg.spectrum-fig{width:100%;max-width:34rem;height:auto}
 article figure svg.spectrum-fig text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
 article figure:has(.spectrum-fig){text-align:left;padding:.8rem .6rem}
 article figure:has(.spectrum-fig) figcaption{text-align:left}
+
+/* Chapter 8: assembled sections, added BreathWork note, readings "Related project" */
+article .chapter-part{margin:0}
+article aside.added-note{margin:1.2rem 0 1.4rem;padding:.75rem 1rem;border-left:3px solid var(--rule);background:var(--card);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-size:.92rem;line-height:1.5;color:var(--muted)}
+article aside.added-note p{margin:0}
+article.references .related-project ul{list-style:none;padding-left:0}

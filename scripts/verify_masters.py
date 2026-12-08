@@ -21,8 +21,13 @@ def norm(s):
     return re.sub(r"\s+", " ", s).strip()
 
 
+ADDED = {"added-note", "related-project"}   # documented additions on published pages (Chapter 8)
+
+
 def is_chrome(t):
     for p in [t] + list(t.parents):
+        if set(p.get("class") or []) & ADDED:
+            return True
         classes = set(p.get("class") or [])
         if classes & CHROME:
             return True
@@ -38,9 +43,9 @@ def is_chrome(t):
     return False
 
 
-def blocks(root, skip=lambda t: False):
+def blocks(root, skip=lambda t: False, ignore=()):
     out = []
-    for t in root.find_all(BLOCKS):
+    for t in root.find_all([b for b in BLOCKS if b not in ignore]):
         if t is root or skip(t):
             continue
         out.append((t.name, " ".join(t.get("class", [])), norm(t.get_text()),
@@ -70,15 +75,25 @@ def apply_figure_override(m, override_path, label):
     return True
 
 
-def compare(label, master_path, page_path, drop_master_h1_to, figure_override=None):
-    m = BeautifulSoup(master_path.read_text(encoding="utf-8"), "html.parser")
+def remap(soup, href_map):
+    for a in soup.find_all("a", href=True):
+        path, sep, frag = a["href"].partition("#")
+        if path in href_map:
+            a["href"] = href_map[path] + sep + frag
+
+
+def compare(label, master_path, page_path, drop_master_h1_to, figure_override=None, href_map=None, master_soup=None):
+    m = master_soup or BeautifulSoup(master_path.read_text(encoding="utf-8"), "html.parser")
+    if href_map:
+        remap(m, href_map)
     if figure_override and not apply_figure_override(m, ROOT / figure_override, label):
         return False, [], []
     mroot = m.find("main") or m.find("article")
-    mb = blocks(mroot, is_chrome)
+    ignore = ("section",) if master_soup is not None else ()
+    mb = blocks(mroot, is_chrome, ignore)
     page = BeautifulSoup(page_path.read_text(encoding="utf-8"), "html.parser")
     proot = page.find("article")
-    pb = blocks(proot, is_chrome)
+    pb = blocks(proot, is_chrome, ignore)
     ok = True
     mi, pi = first_h1_index(mb), first_h1_index(pb)
     if mi < 0 or pi < 0:
@@ -106,6 +121,9 @@ def compare(label, master_path, page_path, drop_master_h1_to, figure_override=No
     for i, (a, b) in enumerate(zip(rest_m, rest_p)):
         if a != b:
             print(f"FAIL {label}: block {i} differs\n  master: {a}\n  page:   {b}"); ok = False; break
+    added = [t for t in proot.find_all(True) if set(t.get("class") or []) & ADDED]
+    if added:
+        print(f"NOTE {label}: documented addition(s) skipped in comparison: " + "; ".join(norm(t.get_text())[:90] for t in added))
     n_h2 = sum(1 for b in rest_m if b[0] == "h2")
     n_h3 = sum(1 for b in rest_m if b[0] == "h3")
     n_eq = sum(1 for b in rest_m if "equation" in b[1])
@@ -114,10 +132,33 @@ def compare(label, master_path, page_path, drop_master_h1_to, figure_override=No
     return ok, mb, rest_m
 
 
+def assembled_master(ch):
+    """Rebuild the expected Chapter 8 fragment from its source files the way the build documents it:
+    first <h1> kept (checked as the chapter title), later files' <h1> -> <h2> and <h2> -> <h3>,
+    footers dropped (replaced by refs-link chrome), citation paths pointed at the published readings."""
+    href_map = {Path(r["html"]).name: "../" + r["html"] for r in ch.get("section_readings") or []}
+    out = BeautifulSoup("<main><article></article></main>", "html.parser")
+    root = out.article
+    for i, rel in enumerate(ch["sources"]):
+        part = BeautifulSoup((ROOT / rel).read_text(encoding="utf-8"), "html.parser")
+        art = part.find("article")
+        for f in art.find_all("footer"):
+            f.decompose()
+        if i:
+            for h in art.find_all("h2"):
+                h.name = "h3"
+            for h in art.find_all("h1"):
+                h.name = "h2"
+        remap(art, href_map)
+        for child in list(art.children):
+            root.append(child.extract() if hasattr(child, "extract") else child)
+    return out
+
+
 def expected_chapter_h1(ch):
     if ch.get("unnumbered") or ch.get("number") == 0:
-        return ch["title"]
-    if ch.get("source", "").endswith(".html"):
+        return [ch["title"], f"{ch.get('kicker', 'Introduction')} — {ch['title']}"]
+    if ch.get("source", "").endswith(".html") or ch.get("sources"):
         return [ch["title"], f"Chapter {ch['number']} — {ch['title']}"]
     return ch["title"]
 
@@ -132,8 +173,22 @@ def main():
         name = ch.get("slug") if unnumbered else f"{ch['number']:02d}-{ch['slug']}"
         src = ch.get("source")
         html_path = ROOT / (ch.get("html") or f"chapters/{name}.html")
-        if src and src.endswith(".html"):
-            ok, *_ = compare(f"chapter {ch['number']}" if not unnumbered else "introduction",
+        label = f"chapter {ch['number']}" if not unnumbered else (ch.get("kicker") or "introduction").lower()
+        if ch.get("sources"):
+            ok, *_ = compare(label + " (assembled from %d sources)" % len(ch["sources"]), None, html_path,
+                             expected_chapter_h1(ch), master_soup=assembled_master(ch))
+            allok &= ok
+            for r in ch.get("section_readings") or []:
+                msrc = ROOT / r["source"]
+                h1 = norm(BeautifulSoup(msrc.read_text(encoding="utf-8"), "html.parser").h1.get_text())
+                back = {Path(s).name: "../" + (ch.get("html") or f"chapters/{name}.html") for s in ch["sources"]}
+                back.update(r.get("url_fixes") or {})
+                for o, n in (r.get("url_fixes") or {}).items():
+                    print(f"NOTE readings {r['html']}: documented URL replacement {o} -> {n}")
+                ok, *_ = compare(f"readings {r['html']}", msrc, ROOT / r["html"], h1, href_map=back)
+                allok &= ok
+        elif src and src.endswith(".html"):
+            ok, *_ = compare(label,
                              ROOT / src, html_path, expected_chapter_h1(ch), ch.get("figure_override"))
             allok &= ok
         refs = ch.get("references")
