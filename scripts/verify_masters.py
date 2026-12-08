@@ -55,8 +55,25 @@ def first_h1_index(blist):
     return -1
 
 
-def compare(label, master_path, page_path, drop_master_h1_to):
+def apply_figure_override(m, override_path, label):
+    """Documented exception: swap the master's <figure> for the published override, after checking
+    that the override keeps the master caption's citation links (same hrefs, same order, same labels)."""
+    old = m.find("figure")
+    new = BeautifulSoup(override_path.read_text(encoding="utf-8"), "html.parser").find("figure")
+    if old is None or new is None:
+        print(f"FAIL {label}: figure override needs a <figure> in both master and override"); return False
+    cites = lambda fig: [(a.get("href"), a.get("aria-label"), a.get_text()) for a in fig.select("figcaption sup a")]
+    if cites(old) != cites(new):
+        print(f"FAIL {label}: override caption citations differ from master\n  master:   {cites(old)}\n  override: {cites(new)}"); return False
+    old.replace_with(new)
+    print(f"NOTE {label}: Figure uses documented override {override_path.name} (master figure/caption replaced; citations identical)")
+    return True
+
+
+def compare(label, master_path, page_path, drop_master_h1_to, figure_override=None):
     m = BeautifulSoup(master_path.read_text(encoding="utf-8"), "html.parser")
+    if figure_override and not apply_figure_override(m, ROOT / figure_override, label):
+        return False, [], []
     mroot = m.find("main") or m.find("article")
     mb = blocks(mroot, is_chrome)
     page = BeautifulSoup(page_path.read_text(encoding="utf-8"), "html.parser")
@@ -117,7 +134,7 @@ def main():
         html_path = ROOT / (ch.get("html") or f"chapters/{name}.html")
         if src and src.endswith(".html"):
             ok, *_ = compare(f"chapter {ch['number']}" if not unnumbered else "introduction",
-                             ROOT / src, html_path, expected_chapter_h1(ch))
+                             ROOT / src, html_path, expected_chapter_h1(ch), ch.get("figure_override"))
             allok &= ok
         refs = ch.get("references")
         if isinstance(refs, dict) and refs.get("source", "").endswith(".html"):

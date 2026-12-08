@@ -273,7 +273,8 @@ def rewrite_pdf_internal_hrefs(body: str, book: dict) -> str:
     return re.sub(r'href="([^"]+)"', repl, body)
 
 
-def render_md_file(path: Path, expected_h1: str | None, book: dict, target: str, id_prefix: str = "") -> str:
+def render_md_file(path: Path, expected_h1: str | None, book: dict, target: str, id_prefix: str = "",
+                   figure_override: str | None = None) -> str:
     """Render a source file (Markdown, or an approved HTML master) to an HTML fragment.
 
     Text is never altered. HTML masters are used as-is: only the surrounding page chrome
@@ -292,6 +293,14 @@ def render_md_file(path: Path, expected_h1: str | None, book: dict, target: str,
         )
         body = md.convert(src)
         body = apply_ol_starts(src, body)
+
+    if figure_override:
+        # Documented exception: the approved master keeps its original <figure> byte-for-byte;
+        # the published page and PDF swap in the improved figure + caption stored in the repo.
+        fig_new = (ROOT / figure_override).read_text(encoding="utf-8").strip()
+        body, n_sub = re.subn(r"<figure\b.*?</figure>", lambda _m: fig_new, body, count=1, flags=re.S)
+        if n_sub != 1:
+            sys.exit(f"{path.relative_to(ROOT)}: figure_override set but no <figure> found")
 
     m = re.match(r"\s*<h1[^>]*>(.*?)</h1>\s*", body, re.S)
     if m:
@@ -333,6 +342,8 @@ def render_md_file(path: Path, expected_h1: str | None, book: dict, target: str,
         # WeasyPrint ignores page CSS for SVG text: give each inline SVG a font that fits the
         # master's label boxes, and (as on the web) shrink the one label that is wider than its box.
         body = body.replace("<svg ", '<svg font-family="Liberation Sans, Arimo, Arial, Helvetica, sans-serif" ')
+        body = body.replace('font-family="system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif"',
+                            'font-family="Liberation Sans, Arimo, Arial, Helvetica, sans-serif"')
         body = re.sub(r'(<text\b[^>]*?) font-size="11"([^>]*?\bx="257\.0" y="265\.0">Androgen)', r'\1 font-size="8.9"\2', body)
         body = re.sub(r'(<text\b[^>]*?) font-size="11"( font-weight="bold")', r'\1 font-size="10.3"\2', body)
     if target == "pdf" and id_prefix:
@@ -355,7 +366,7 @@ def render_markdown(ch: dict, book: dict, target: str) -> str:
         expected = ch["title"]
     else:  # HTML masters may carry a "Chapter N — " prefix on their H1 or just the title
         expected = (ch["title"], f"Chapter {ch['number']} — {ch['title']}")
-    return render_md_file(ROOT / ch["md_path"], expected, book, target, prefix)
+    return render_md_file(ROOT / ch["md_path"], expected, book, target, prefix, ch.get("figure_override"))
 
 
 def render_references(ch: dict, book: dict, target: str) -> str:

@@ -4,7 +4,7 @@
   "author": "Javed Alam",
   "kind": "Living Monograph",
   "description": "The Energy of Life explores how the human body produces, distributes, and uses energy, and how that capacity relates to health and chronic disease. It moves from physics and mitochondrial biology to traditional healing, modern therapies, and practical questions about food, exercise, sleep, light, and stress. The question running through the book is how well the body meets changing demands and recovers afterward.",
-  "edition_date": "2026-12-07",
+  "edition_date": "2026-12-08",
   "site_url": "https://jalam1001.github.io/the-energy-of-life/",
   "repo_url": "https://github.com/Jalam1001/the-energy-of-life",
   "branch": "main",
@@ -50,7 +50,14 @@
                     "label": "Suggested readings and references for Chapter 6",
                     "back_label": "Return to Chapter 6",
                     "toc_label": "Suggested readings for Chapter 6"}},
-    {"number": 7,  "title": "Mitochondria and the Electromagnetic Spectrum", "slug": "mitochondria-and-the-electromagnetic-spectrum", "status": "planned"},
-    {"number": 8,  "title": "Mitochondrial Medicine", "slug": "mitochondrial-medicine", "status": "planned"}
+    {"number": 7,  "title": "Mitochondria and the Electromagnetic Spectrum", "slug": "mitochondria-and-the-electromagnetic-spectrum", "status": "published",
+     "source": "manuscript/07-mitochondria-and-the-electromagnetic-spectrum.master.html",
+     "figure_override": "figures/07-electromagnetic-spectrum-figure.html",
+     "references": {"source": "references/07-electromagnetic-spectrum-suggested-readings.master.html",
+                    "html": "references/07-electromagnetic-spectrum-suggested-readings.html",
+                    "label": "Suggested readings and references for Chapter 7",
+                    "back_label": "Return to Chapter 7",
+                    "toc_label": "Suggested readings for Chapter 7"}},
+    {"number": 8,  "title": "Mitochondria, Health, and Medicine", "slug": "mitochondria-health-and-medicine", "status": "planned"}
   ]
 }

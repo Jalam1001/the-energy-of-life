@@ -104,3 +104,7 @@ figure svg{display:block;margin:0 auto;max-width:100%;height:auto}
 figcaption{margin-top:.5em;font-size:8.5pt;line-height:1.4;color:#6f655b}
 section>article{margin:0 0 .6em;page-break-inside:avoid}
 section>article p{margin:.15em 0}
+
+/* Chapter 7: inline formulas and Figure 7.1 */
+.formula{font-style:italic}
+figure svg.spectrum-fig{width:100%;max-width:4.2in;height:auto}

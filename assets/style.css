@@ -166,3 +166,11 @@ article figure svg text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",
 /* Figure 4.4: this one label is wider than its 150-unit box in every font, so set it slightly smaller (text unchanged); bold box labels get a little margin for fonts wider than Roboto */
 article figure svg text[font-weight="bold"][font-size="11"]{font-size:10.3px}
 article figure svg text[x="257.0"][y="265.0"]{font-size:8.9px}
+
+/* Chapter 7 (approved HTML master): inline formulas and the published Figure 7.1 */
+article .formula{font-style:italic}
+article sup{white-space:nowrap}
+article figure svg.spectrum-fig{width:100%;max-width:34rem;height:auto}
+article figure svg.spectrum-fig text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+article figure:has(.spectrum-fig){text-align:left;padding:.8rem .6rem}
+article figure:has(.spectrum-fig) figcaption{text-align:left}
