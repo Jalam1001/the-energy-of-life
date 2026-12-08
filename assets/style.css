@@ -180,3 +180,19 @@ article .chapter-part{margin:0}
 article aside.added-note{margin:1.2rem 0 1.4rem;padding:.75rem 1rem;border-left:3px solid var(--rule);background:var(--card);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-size:.92rem;line-height:1.5;color:var(--muted)}
 article aside.added-note p{margin:0}
 article.references .related-project ul{list-style:none;padding-left:0}
+
+/* "On this page" lists (Chapters 2, 4, 8) and embedded video players (Chapters 4, 7) */
+article .page-toc{margin:1.4rem 0 2rem;padding:.8rem 1rem .9rem;border:1px solid var(--rule);border-radius:.55rem;background:var(--card);font-size:.9rem;line-height:1.45}
+article .page-toc-title{margin:0 0 .45rem;font-size:.75rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+article .page-toc ol{list-style:none;margin:0;padding:0}
+article .page-toc li{margin:0;padding:.28rem 0;border-top:1px solid var(--rule)}
+article .page-toc li:first-child{border-top:0}
+article .page-toc a{text-decoration:none;overflow-wrap:anywhere}
+article .page-toc a:hover{text-decoration:underline}
+article .page-toc-sub{display:block;margin:.15rem 0 0 .9rem;font-size:.82rem;color:var(--muted)}
+article .page-toc-sub .sep{margin:0 .2rem}
+article h2[id],article h3[id],article section[id]{scroll-margin-top:1rem}
+article figure.video-embed{padding:0;overflow:hidden;background:#000}
+article figure.video-embed .video-frame{position:relative;width:100%;aspect-ratio:16/9}
+article figure.video-embed iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}
+article figure.video-embed figcaption{margin:0;padding:.55rem .8rem;background:var(--card);text-align:left}

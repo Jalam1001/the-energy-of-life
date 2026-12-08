@@ -295,7 +295,7 @@ def rewrite_pdf_internal_hrefs(body: str, book: dict) -> str:
 
 def render_md_file(path: Path, expected_h1: str | None, book: dict, target: str, id_prefix: str = "",
                    figure_override: str | None = None, fragment: str | None = None,
-                   href_map: dict | None = None, append_html: str = "") -> str:
+                   href_map: dict | None = None, append_html: str = "", ch: dict | None = None) -> str:
     """Render a source file (Markdown, or an approved HTML master) to an HTML fragment.
 
     Text is never altered. HTML masters are used as-is: only the surrounding page chrome
@@ -336,6 +336,9 @@ def render_md_file(path: Path, expected_h1: str | None, book: dict, target: str,
         if allowed and h1 not in allowed:
             print(f"warning: {path.relative_to(ROOT)} H1 {h1!r} differs from expected title {allowed!r}")
         body = body[m.end():]
+
+    if ch is not None:
+        body = apply_page_additions(body, ch, book, target, id_prefix)
 
     def fig(m):
         tag = m.group(1)
@@ -384,6 +387,133 @@ def render_md_file(path: Path, expected_h1: str | None, book: dict, target: str,
             body,
         )
         body = rewrite_pdf_internal_hrefs(body, book)
+    return body
+
+
+# ----------------------------------------------------------------- documented page additions
+# Additions that appear on the published page and in the PDF while the approved source files stay
+# unchanged (verify_masters.py skips them by class and checks that they are present):
+#   heading_ids   {"<exact heading text>": "id"}  stable anchors for headings that have no id
+#   page_toc      {"levels": ["h2", "h3"]}        compact clickable "On this page" list near the top
+#   additions     [{"where": ..., "video": "<id>"} or {"where": ..., "html": "..."}]
+#                 where = {"end": true} | {"end_of_id": "x"} | {"after_paragraph_containing": "text"}
+# Book-level "videos" {"<id>": {"title", "still"}}: an embedded YouTube player on the web page; the
+# PDF shows the video's thumbnail still with its title as a caption (no URL).
+ADDED_CLASSES = ("page-toc", "video-embed", "added-text")
+
+
+def heading_plain(inner: str) -> str:
+    return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", "", inner))).strip()
+
+
+def auto_heading_id(text: str, used: set) -> str:
+    m = re.match(r"^(\d+)\.(\d+)\.?\s", text)
+    if m:
+        base = f"section-{m.group(1)}-{m.group(2)}"
+    else:
+        base = re.sub(r"[^a-z0-9]+", "-", text.lower().replace("’", "").replace("'", "")).strip("-")[:60].strip("-")
+    hid, n = base, 2
+    while hid in used:
+        hid, n = f"{base}-{n}", n + 1
+    used.add(hid)
+    return hid
+
+
+def video_html(book: dict, vid: str, target: str) -> str:
+    v = book["videos"][vid]
+    title = esc(v["title"])
+    if target == "web":
+        return (f'<figure class="video-embed"><div class="video-frame">'
+                f'<iframe src="https://www.youtube.com/embed/{esc(vid)}" title="{title}" loading="lazy" '
+                f'allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" '
+                f'referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>'
+                f'<figcaption>Video: <cite>{title}</cite></figcaption></figure>')
+    return (f'<figure class="video-embed video-still"><img src="../{esc(v["still"])}" alt="Still from the video {title}">'
+            f'<figcaption>Video: <cite>{title}</cite></figcaption></figure>')
+
+
+def apply_page_additions(body: str, ch: dict, book: dict, target: str, id_prefix: str = "") -> str:
+    heading_ids = ch.get("heading_ids") or {}
+    toc_cfg = ch.get("page_toc")
+    levels = tuple((toc_cfg or {}).get("levels") or ())
+    used = set(re.findall(r'\sid="([^"]+)"', body))
+    entries = []   # (level, id, label)
+
+    def head_repl(m: re.Match) -> str:
+        tag, attrs, inner = m.group(1), m.group(2) or "", m.group(3)
+        text = heading_plain(inner)
+        idm = re.search(r'\sid="([^"]+)"', attrs)
+        hid = idm.group(1) if idm else None
+        if not hid and text in heading_ids:
+            hid = heading_ids[text]
+            if hid in used:
+                sys.exit(f"heading id {hid!r} for {text!r} already exists")
+            used.add(hid)
+            attrs = f' id="{hid}"' + attrs
+        if tag in levels:
+            if not hid:
+                # first heading of a <section id=…> (Chapter 8 parts): link to the section itself
+                sec = re.search(r'<section\b[^>]*\bid="([^"]+)"[^>]*>\s*$', body[:m.start()])
+                if sec:
+                    hid = sec.group(1)
+                else:
+                    hid = auto_heading_id(text, used)
+                    attrs = f' id="{hid}"' + attrs
+            entries.append((tag, hid, text))
+        return f"<{tag}{attrs}>{inner}</{tag}>"
+
+    if heading_ids or levels:
+        body = re.sub(r"<(h[2-4])(\s[^>]*)?>(.*?)</\1>", head_repl, body, flags=re.S)
+        missing = [t for t, i in heading_ids.items() if f'id="{i}"' not in body]
+        if missing:
+            sys.exit(f"Chapter {ch['number']}: heading_ids target(s) not found: {missing}")
+
+    if levels and entries:
+        pre = id_prefix if target == "pdf" else ""
+        top = levels[0]
+        items, cur = [], None
+        for tag, hid, text in entries:
+            a = f'<a href="#{esc(pre + hid)}">{esc(text)}</a>'
+            if tag == top or cur is None:
+                if cur is not None:
+                    items.append(cur)
+                cur = [a, []]
+            else:
+                cur[1].append(a)
+        items.append(cur)
+        lis = []
+        for a, subs in items:
+            sep = ' <span class="sep" aria-hidden="true">·</span> '
+            sub = f'<span class="page-toc-sub">{sep.join(subs)}</span>' if subs else ""
+            lis.append(f"<li>{a}{sub}</li>")
+        nav = (f'<nav class="page-toc sans" aria-label="On this page"><p class="page-toc-title">On this page</p>'
+               f'<ol>{"".join(lis)}</ol></nav>')
+        first = re.search(rf"<{top}\b", body)
+        # place it before the first listed heading (or before its enclosing <section>)
+        pos = first.start()
+        sec = re.search(r'<section\b[^>]*>\s*$', body[:pos])
+        if sec:
+            pos = sec.start()
+        body = body[:pos] + nav + "\n" + body[pos:]
+
+    for add in ch.get("additions") or []:
+        frag = video_html(book, add["video"], target) if add.get("video") else add[target if target in add else "html"]
+        where = add["where"]
+        if where.get("end"):
+            body = body.rstrip() + "\n" + frag + "\n"
+        elif where.get("end_of_id"):
+            m = re.search(rf'<section\b[^>]*\bid="{re.escape(where["end_of_id"])}"[^>]*>.*?(?=</section>)', body, re.S)
+            if not m:
+                sys.exit(f"Chapter {ch['number']}: addition target section #{where['end_of_id']} not found")
+            body = body[:m.end()] + frag + "\n" + body[m.end():]
+        elif where.get("after_paragraph_containing"):
+            i = body.find(where["after_paragraph_containing"])
+            if i < 0:
+                sys.exit(f"Chapter {ch['number']}: addition anchor text not found: {where['after_paragraph_containing']!r}")
+            j = body.index("</p>", i) + len("</p>")
+            body = body[:j] + "\n  " + frag + body[j:]
+        else:
+            sys.exit(f"Chapter {ch['number']}: unknown addition position {where}")
     return body
 
 
@@ -438,14 +568,14 @@ def assemble_sources(ch: dict) -> str:
 def render_markdown(ch: dict, book: dict, target: str) -> str:
     prefix = f"c{ch['number']:02d}-" if target == "pdf" else ""
     if ch.get("sources"):
-        return render_md_file(ROOT / ch["sources"][0], None, book, target, prefix, fragment=assemble_sources(ch))
+        return render_md_file(ROOT / ch["sources"][0], None, book, target, prefix, fragment=assemble_sources(ch), ch=ch)
     if ch.get("unnumbered") and ch["md_path"].endswith(".html"):
         expected = (ch["title"], f"{ch['kicker']} — {ch['title']}")
     elif ch.get("unnumbered") or not ch["md_path"].endswith(".html"):
         expected = ch["title"]
     else:  # HTML masters may carry a "Chapter N — " prefix on their H1 or just the title
         expected = (ch["title"], f"Chapter {ch['number']} — {ch['title']}")
-    return render_md_file(ROOT / ch["md_path"], expected, book, target, prefix, ch.get("figure_override"))
+    return render_md_file(ROOT / ch["md_path"], expected, book, target, prefix, ch.get("figure_override"), ch=ch)
 
 
 def render_references(ch: dict, book: dict, target: str) -> str:

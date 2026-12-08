@@ -21,7 +21,9 @@ def norm(s):
     return re.sub(r"\s+", " ", s).strip()
 
 
-ADDED = {"added-note", "related-project"}   # documented additions on published pages (Chapter 8)
+ADDED = {"added-note", "related-project", "page-toc", "video-embed", "added-text"}   # documented additions on published pages
+# (BreathWork note and readings entry in Chapter 8; "On this page" lists, video players and the Chapter 8 fasting
+# paragraph from book.json "page_toc" / "additions"). Heading ids added by "heading_ids"/"page_toc" are not compared.
 
 
 def is_chrome(t):
@@ -93,6 +95,15 @@ def compare(label, master_path, page_path, drop_master_h1_to, figure_override=No
     mb = blocks(mroot, is_chrome, ignore)
     page = BeautifulSoup(page_path.read_text(encoding="utf-8"), "html.parser")
     proot = page.find("article")
+    # documented additions are reported, then removed so their containers compare cleanly
+    added = [t for t in proot.find_all(True) if set(t.get("class") or []) & ADDED]
+    added_notes = [norm(t.get_text())[:90] for t in added if not any(set(p.get("class") or []) & ADDED for p in t.parents)]
+    # every in-page link (e.g. the "On this page" lists) must land on an element of this page
+    ids = {t.get("id") for t in proot.find_all(id=True)}
+    dead = [a["href"] for a in proot.find_all("a", href=True) if a["href"].startswith("#") and a["href"][1:] not in ids]
+    for t in added:
+        if not t.decomposed and not any(set(p.get("class") or []) & ADDED for p in t.parents):
+            t.decompose()
     pb = blocks(proot, is_chrome, ignore)
     ok = True
     mi, pi = first_h1_index(mb), first_h1_index(pb)
@@ -121,9 +132,10 @@ def compare(label, master_path, page_path, drop_master_h1_to, figure_override=No
     for i, (a, b) in enumerate(zip(rest_m, rest_p)):
         if a != b:
             print(f"FAIL {label}: block {i} differs\n  master: {a}\n  page:   {b}"); ok = False; break
-    added = [t for t in proot.find_all(True) if set(t.get("class") or []) & ADDED]
-    if added:
-        print(f"NOTE {label}: documented addition(s) skipped in comparison: " + "; ".join(norm(t.get_text())[:90] for t in added))
+    if dead:
+        print(f"FAIL {label}: in-page links without a target: {dead[:5]}"); ok = False
+    if added_notes:
+        print(f"NOTE {label}: documented addition(s) skipped in comparison: " + "; ".join(added_notes))
     n_h2 = sum(1 for b in rest_m if b[0] == "h2")
     n_h3 = sum(1 for b in rest_m if b[0] == "h3")
     n_eq = sum(1 for b in rest_m if "equation" in b[1])

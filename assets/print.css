@@ -113,3 +113,13 @@ figure svg.spectrum-fig{width:100%;max-width:4.2in;height:auto}
 aside.added-note{margin:.8em 0 1em;padding:.4em .7em;border-left:2pt solid #d8cbb5;font-size:9pt;color:#5a4f45}
 aside.added-note p{margin:0}
 .related-project ul{list-style:none;padding-left:0}
+
+/* "On this page" lists and the video stills that stand in for the web players */
+.page-toc{margin:.6em 0 1.2em;padding:.4em .7em;border:.5pt solid #d8cbb5;font-size:8.5pt;line-height:1.35;page-break-inside:auto}
+.page-toc-title{margin:0 0 .3em;font-size:7.5pt;letter-spacing:.1em;text-transform:uppercase;color:#6f655b}
+.page-toc ol{list-style:none;margin:0;padding:0}
+.page-toc li{margin:.15em 0}
+.page-toc a{text-decoration:none}
+.page-toc-sub{display:block;margin-left:.8em;font-size:7.8pt;color:#5a4f45}
+figure.video-still img{width:100%;max-width:100%;height:auto}
+figure.video-still figcaption{font-size:8.5pt;color:#5a4f45}
